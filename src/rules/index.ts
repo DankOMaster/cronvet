@@ -1,0 +1,75 @@
+import { parseCron } from '../parser.js';
+import type {
+  CronJobEntry,
+  CronParseResult,
+  LintContext,
+  LintDiagnostic,
+  LintRule,
+} from '../types.js';
+import { domDowOrTrapRule } from './dom-dow-or-trap.js';
+import { dstTransitionRule } from './dst-transition.js';
+import { impossibleDateRule } from './impossible-date.js';
+import { invalidSyntaxRule } from './invalid-syntax.js';
+import { platformLimitsRule } from './platform-limits.js';
+import { thunderingHerdRule } from './thundering-herd.js';
+
+export { domDowOrTrapRule } from './dom-dow-or-trap.js';
+export { dstTransitionRule } from './dst-transition.js';
+export { impossibleDateRule } from './impossible-date.js';
+export { invalidSyntaxRule } from './invalid-syntax.js';
+export { platformLimitsRule } from './platform-limits.js';
+export { thunderingHerdRule } from './thundering-herd.js';
+
+export const BUILTIN_RULES: readonly LintRule[] = [
+  invalidSyntaxRule,
+  impossibleDateRule,
+  domDowOrTrapRule,
+  dstTransitionRule,
+  platformLimitsRule,
+  thunderingHerdRule,
+];
+
+export interface RunRulesOptions {
+  timeZone?: string;
+  year?: number;
+  ignoreRules?: string[];
+  extraRules?: readonly LintRule[];
+}
+
+/**
+ * Run all active lint rules against a list of extracted `CronJobEntry` records.
+ */
+export function runRules(
+  jobs: CronJobEntry[],
+  options: RunRulesOptions = {},
+): LintDiagnostic[] {
+  const parsedByJob = new Map<CronJobEntry, CronParseResult>();
+  for (const job of jobs) {
+    parsedByJob.set(job, parseCron(job.expression));
+  }
+
+  const context: LintContext = {
+    jobs,
+    parsedByJob,
+    timeZone: options.timeZone,
+    year: options.year ?? new Date().getUTCFullYear(),
+  };
+
+  const ignored = new Set((options.ignoreRules ?? []).map((r) => r.toUpperCase()));
+  const activeRules = [...BUILTIN_RULES, ...(options.extraRules ?? [])].filter(
+    (rule) => !ignored.has(rule.id.toUpperCase()) && !ignored.has(rule.name.toUpperCase()),
+  );
+
+  const diagnostics: LintDiagnostic[] = [];
+  for (const rule of activeRules) {
+    diagnostics.push(...rule.check(context));
+  }
+
+  // Deterministic ordering: file -> line -> ruleId
+  return diagnostics.sort((a, b) => {
+    const fileCmp = a.file.localeCompare(b.file);
+    if (fileCmp !== 0) return fileCmp;
+    if (a.line !== b.line) return a.line - b.line;
+    return a.ruleId.localeCompare(b.ruleId);
+  });
+}

@@ -1,0 +1,61 @@
+{
+  "name": "cronvet",
+  "version": "0.1.0",
+  "description": "Cross-platform cron & scheduled-job linter, DST/collision simulator, and test helper for GitHub Actions, Vercel, Cloudflare Workers, and more.",
+  "keywords": [
+    "cron",
+    "crontab",
+    "linter",
+    "dst",
+    "timezone",
+    "schedule",
+    "github-actions",
+    "vercel",
+    "cloudflare-workers",
+    "cli",
+    "devops",
+    "testing"
+  ],
+  "homepage": "https://github.com/DankOMaster/cronvet#readme",
+  "bugs": {
+    "url": "https://github.com/DankOMaster/cronvet/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DankOMaster/cronvet.git"
+  },
+  "license": "MIT",
+  "author": "DankOMaster",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "cronvet": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

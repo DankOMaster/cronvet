@@ -1,0 +1,122 @@
+# cronvet
+
+**Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
+
+Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, and **Render**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+
+- **Malformed syntax & Quartz-only tokens** (`CV001`)
+- **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
+- **POSIX day-of-month + day-of-week OR-logic traps** (`0 9 13 * 5` runs every 13th *OR* every Friday!) (`CV003`)
+- **Daylight Saving Time (DST) skips, fall-back double-runs & UTC-to-local drift** across any IANA timezone (`CV004`)
+- **Platform-specific traps** like 6-field cron, unsupported `@daily` aliases, GitHub Actions' 5-minute minimum interval, and K8s missing `spec.timeZone` (`CV005`)
+- **Midnight "thundering herd" collisions** where multiple jobs fire at the exact same minute (`CV006`)
+
+---
+
+## Quickstart
+
+### 1. Scan your repository
+
+```bash
+npx cronvet check .
+```
+
+Audit local-time DST drift against your team's timezone:
+
+```bash
+npx cronvet check . --tz America/New_York
+```
+
+Emit native inline GitHub Actions PR annotations:
+
+```bash
+npx cronvet check . --format github
+```
+
+### 2. Generate an interactive visual timeline & DST HTML report
+
+```bash
+npx cronvet report . --tz America/New_York --out cronvet-report.html
+```
+
+Produces a self-contained, offline HTML dashboard with a 24-hour firing timeline, thundering-herd collision density bars, platform filters, DST transition windows, and diagnostics ledger (light & dark themes).
+
+### 3. Explain any cron expression & preview upcoming runs
+
+```bash
+npx cronvet explain "30 2 * * *" --tz America/New_York --year 2026
+npx cronvet next "0 9 * * 1-5" --tz Europe/London --count 5
+```
+
+### 4. Assert cron invariants in Vitest / Jest / `node:test`
+
+```bash
+npm install --save-dev cronvet
+```
+
+```ts
+import { expectCron } from 'cronvet';
+
+expectCron('15 6 * * 1-5')
+  .toBeValid()
+  .toAvoidDomDowOrTrap()
+  .toBeDstSafe('America/New_York', 2026)
+  .toHaveMinInterval(60)
+  .toFireAtLeast(20, { inDays: 30 });
+```
+
+---
+
+## Supported Platforms
+
+| Platform | Files Detected | Timezone Behavior |
+| :--- | :--- | :--- |
+| **GitHub Actions** | `.github/workflows/*.yml`, `*.yaml` | Strict UTC, 5-field POSIX, 5-min minimum |
+| **Vercel** | `vercel.json` (`crons[].schedule`) | Strict UTC, 5-field POSIX |
+| **Cloudflare Workers** | `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` | Strict UTC, 5-field POSIX |
+| **Kubernetes `CronJob`** | `**/*.yml`, `**/*.yaml` (`kind: CronJob`) | Reads explicit `spec.timeZone` (flags DST skips/double-runs!) |
+| **GitLab CI** | `.gitlab-ci.yml`, `.gitlab/schedules.yml` | Reads `cron:` & optional `cron_timezone:` |
+| **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
+
+Want to add AWS EventBridge, Terraform, Fly.io, Supabase `pg_cron`, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+
+---
+
+## Built-in Lint Rules
+
+| Rule ID | Name | Default Severity | What It Catches |
+| :--- | :--- | :---: | :--- |
+| `CV001` | `invalid-syntax` | `error` | Malformed expressions, out-of-range numbers, Quartz-only tokens (`?`, `L`, `W`, `#`) |
+| `CV002` | `impossible-date` | `error` / `info` | Nonexistent dates (Feb 30, Apr 31) and leap-day-only notices (Feb 29) |
+| `CV003` | `dom-dow-or-trap` | `warning` | Restricting both day-of-month and day-of-week (POSIX evaluates them with `OR`, not `AND`) |
+| `CV004` | `dst-transition` | `warning` / `info` | Exact DST spring-forward skips, fall-back double-runs, and UTC-to-local wall-clock drift |
+| `CV005` | `platform-limits` | `error` / `warning` / `info` | 6-field cron, unsupported `@aliases`, GitHub Actions `< 5m` interval & `:00` advisory, K8s missing `spec.timeZone` |
+| `CV006` | `thundering-herd` | `warning` | Multiple scheduled jobs across the repo colliding at the exact same minute |
+
+---
+
+## Reusable GitHub Action
+
+Drop `cronvet` into any repository workflow with [`action.yml`](./action.yml):
+
+```yaml
+name: Lint Cron Schedules
+on: [pull_request]
+
+jobs:
+  cronvet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DankOMaster/cronvet@v0
+        with:
+          tz: America/New_York
+          strict: 'false'
+          report-path: cronvet-report.html
+```
+
+---
+
+## License
+
+[MIT](./LICENSE) © 2026 DankOMaster

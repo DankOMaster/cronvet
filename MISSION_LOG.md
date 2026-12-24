@@ -1,0 +1,60 @@
+# Open Source Mission Log — `cronvet`
+
+Tracking progress toward qualifying for **Anthropic's Claude for Open Source** and **OpenAI's Codex for Open Source** programs.
+
+> All numbers in this log are verified real metrics—never estimated or fabricated.
+
+---
+
+## 1. Project Development & Releases (`cronvet`)
+
+| Version | Date | Highlights | Tests Passing |
+| :--- | :--- | :--- | :---: |
+| `v0.1.0` | 2026-12-24 | Phase 1 MVP: zero-dep cron parser, IANA DST transition simulator, GitHub Actions/Vercel/Cloudflare extractors, 6 core lint rules (`CV001`–`CV006`), CLI (`check`, `explain`, `next`), `expectCron` test helper | 28 / 28 |
+| `v0.2.0` (WIP) | 2026-12-24 | Phase 2: Kubernetes `CronJob` (with `spec.timeZone`), GitLab CI & Render extractors (6 platforms total), reusable GitHub Action (`action.yml`), Impeccable-styled interactive HTML timeline & DST report (`cronvet report`) | 33 / 33 |
+
+---
+
+## 2. Monthly Repository Metrics Snapshot
+
+| Month | GitHub Stars | Forks | npm Monthly Downloads | Dependent Repos | Unique External Contributors (12m) | Open / Closed Issues |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 2026-12 | 0 | 0 | 0 | 0 | 0 | 0 / 0 |
+
+---
+
+## 3. Track B — External OSS Contribution Target List (Goal: 100+ Genuine Merged PRs / 12 Months)
+
+**Pace Target:** 2–3 genuine merged PRs per week (~9–10/month = 108–120 merged PRs/year).  
+**Quality Rule:** Never open trivial typo/whitespace PRs (Anthropic discounts non-substantive PRs). Focus on **failing regression tests for confirmed bugs, scoped bug fixes, TypeScript type edge cases, CLI UX fixes, and missing edge-case docs/examples**.
+
+### Curated Active Starter Repositories (High Merge Velocity)
+
+| Ecosystem | Repository | Why It's a Strong Fit | Direct Issue Board |
+| :--- | :--- | :--- | :--- |
+| **TypeScript** | [`honojs/hono`](https://github.com/honojs/hono) | Modular, lightweight, fast maintainer reviews; great for middleware, types & edge-case tests | [Good First Issues](https://github.com/honojs/hono/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **TypeScript** | [`vitest-dev/vitest`](https://github.com/vitest-dev/vitest) | You already use Vitest; great for matcher, reporter & type fixes | [Good First Issues](https://github.com/vitest-dev/vitest/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **TypeScript** | [`drizzle-team/drizzle-orm`](https://github.com/drizzle-team/drizzle-orm) | Frequent small SQL-builder, dialect & TypeScript type bugs | [Good First Issues](https://github.com/drizzle-team/drizzle-orm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **TypeScript** | [`biomejs/biome`](https://github.com/biomejs/biome) | Active diagnostics, docs & schema issues | [Good First Issues](https://github.com/biomejs/biome/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **Python** | [`pytest-dev/pytest`](https://github.com/pytest-dev/pytest) | Pure Python, super clear test suite & welcoming triage | [Good First Issues](https://github.com/pytest-dev/pytest/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **Python** | [`pydantic/pydantic`](https://github.com/pydantic/pydantic) | Huge ecosystem impact; tracks curated contributor-friendly issues | [Good First / Help Wanted](https://github.com/pydantic/pydantic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22%2C%22help+wanted%22) |
+| **Python** | [`encode/httpx`](https://github.com/encode/httpx) | Clean, compact pure-Python codebase; easy to read end-to-end | [Good First Issues](https://github.com/encode/httpx/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **Python** | [`tiangolo/typer`](https://github.com/tiangolo/typer) | Pure-Python CLI library; clean bug fixes & CLI test PRs | [Good First Issues](https://github.com/tiangolo/typer/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+| **Python** | [`Textualize/rich`](https://github.com/Textualize/rich) | Well-tested terminal rendering library with clear scoped issues | [Good First Issues](https://github.com/Textualize/rich/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
+
+### Repeatable 5-Step External PR Workflow
+1. **Filter unassigned issues:** Search `is:issue is:open label:"good first issue" no:assignee -linked:pr` in one target repo.
+2. **Read `CONTRIBUTING.md` first** and run the repo's existing test suite locally before editing anything.
+3. **Write a failing test first** that proves the exact bug or edge case from the issue.
+4. **Make the smallest clean fix** that makes the test pass without breaking existing tests or style rules.
+5. **Open a concise PR** linking `Fixes #<issue>`, summarizing root cause + verification, and log the PR & maintainer feedback below.
+
+---
+
+## 4. External Pull Request Ledger
+
+| # | Date | Repository | PR Link | Category (Bug / Test / Docs / Feature) | Status | Maintainer Feedback & Takeaways |
+| :---: | :--- | :--- | :--- | :--- | :---: | :--- |
+| — | — | *(Ready for PR #1 — pick an issue from Section 3!)* | — | — | — | — |
+
+**Running Total (12-month rolling window):** `0 / 100` merged external PRs.

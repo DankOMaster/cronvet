@@ -1,0 +1,83 @@
+name: 'cronvet'
+description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, and Render — catch DST bugs and collisions in PRs.'
+author: 'DankOMaster'
+
+branding:
+  icon: 'clock'
+  color: 'amber'
+
+inputs:
+  path:
+    description: 'Directory to scan for cron schedules'
+    required: false
+    default: '.'
+  tz:
+    description: 'Optional IANA timezone to audit DST impact (e.g. America/New_York)'
+    required: false
+    default: ''
+  year:
+    description: 'Calendar year for DST simulation (defaults to current UTC year)'
+    required: false
+    default: ''
+  strict:
+    description: 'Fail the check on warnings as well as errors'
+    required: false
+    default: 'false'
+  ignore:
+    description: 'Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)'
+    required: false
+    default: ''
+  format:
+    description: 'Output format: github (default), pretty, or json'
+    required: false
+    default: 'github'
+  report-path:
+    description: 'Optional output path for generating a self-contained HTML visual timeline report'
+    required: false
+    default: ''
+
+outputs:
+  report-path:
+    description: 'Path to the generated HTML visual timeline report (if report-path input was set)'
+    value: ${{ inputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run cronvet
+      shell: bash
+      env:
+        CRONVET_PATH: ${{ inputs.path }}
+        CRONVET_TZ: ${{ inputs.tz }}
+        CRONVET_YEAR: ${{ inputs.year }}
+        CRONVET_STRICT: ${{ inputs.strict }}
+        CRONVET_IGNORE: ${{ inputs.ignore }}
+        CRONVET_FORMAT: ${{ inputs.format }}
+        CRONVET_REPORT_PATH: ${{ inputs.report-path }}
+      run: |
+        ARGS=("check" "$CRONVET_PATH" "--format" "$CRONVET_FORMAT")
+        if [ -n "$CRONVET_TZ" ]; then
+          ARGS+=("--tz" "$CRONVET_TZ")
+        fi
+        if [ -n "$CRONVET_YEAR" ]; then
+          ARGS+=("--year" "$CRONVET_YEAR")
+        fi
+        if [ "$CRONVET_STRICT" = "true" ]; then
+          ARGS+=("--strict")
+        fi
+        if [ -n "$CRONVET_IGNORE" ]; then
+          ARGS+=("--ignore" "$CRONVET_IGNORE")
+        fi
+
+        if [ -n "$CRONVET_REPORT_PATH" ]; then
+          REPORT_ARGS=("report" "$CRONVET_PATH" "--out" "$CRONVET_REPORT_PATH")
+          if [ -n "$CRONVET_TZ" ]; then
+            REPORT_ARGS+=("--tz" "$CRONVET_TZ")
+          fi
+          if [ -n "$CRONVET_YEAR" ]; then
+            REPORT_ARGS+=("--year" "$CRONVET_YEAR")
+          fi
+          npx -y cronvet "${REPORT_ARGS[@]}"
+        fi
+
+        npx -y cronvet "${ARGS[@]}"
