@@ -11,7 +11,7 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 | Version | Date | Highlights | Tests Passing |
 | :--- | :--- | :--- | :---: |
 | `v0.1.0` | 2026-12-24 | Phase 1 MVP: zero-dep cron parser, IANA DST transition simulator, GitHub Actions/Vercel/Cloudflare extractors, 6 core lint rules (`CV001`–`CV006`), CLI (`check`, `explain`, `next`), `expectCron` test helper | 28 / 28 |
-| `v0.2.0` (WIP) | 2026-12-24 | Phase 2: Kubernetes `CronJob` (with `spec.timeZone`), GitLab CI & Render extractors (6 platforms total), reusable GitHub Action (`action.yml`), Impeccable-styled interactive HTML timeline & DST report (`cronvet report`) | 33 / 33 |
+| `v0.2.0` | 2026-12-24 | Phase 2 shipped to GitHub (`DankOMaster/cronvet`): 6 platform extractors, reusable GitHub Action (`action.yml`), Impeccable-styled interactive HTML timeline & DST report (`cronvet report`), CI passing on Node 20/22/24 | 34 / 34 |
 
 ---
 
@@ -55,6 +55,6 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | # | Date | Repository | PR Link | Category (Bug / Test / Docs / Feature) | Status | Maintainer Feedback & Takeaways |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| — | — | *(Ready for PR #1 — pick an issue from Section 3!)* | — | — | — | — |
+| 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | Open | Verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
 
 **Running Total (12-month rolling window):** `0 / 100` merged external PRs.
