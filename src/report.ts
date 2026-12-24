@@ -137,29 +137,34 @@ export function buildReportData(
     let dstIssues: DstIssue[] = [];
 
     if (parsed.ok) {
-      // Sample 24h wall-clock firing slots (cap very high-frequency jobs for readable visualization)
-      const rawSlots: number[] = [];
-      for (const h of parsed.cron.hour.values) {
-        for (const m of parsed.cron.minute.values) {
-          rawSlots.push(h * 60 + m);
-        }
-      }
-      slots24h = rawSlots;
-
-      // Record sparse/fixed schedule slots into collision heatmap
-      const isTooFrequent =
-        parsed.cron.hour.values.length > 6 && parsed.cron.minute.values.length > 4;
-      if (!isTooFrequent) {
-        const label = job.jobName ? `${job.jobName} (${job.file}:${job.line})` : `${job.file}:${job.line}`;
-        for (const slot of rawSlots) {
-          const arr = slotBuckets.get(slot) ?? [];
-          arr.push(label);
-          slotBuckets.set(slot, arr);
-        }
-      }
-
       const next = getNextRuns(parsed.cron, { count: 1, timeZone: effectiveTz });
-      nextRun = next[0] ? formatZonedDate(next[0], effectiveTz) : 'No run in next 4 years';
+      const canFire = next.length > 0;
+      nextRun = next[0] ? formatZonedDate(next[0], effectiveTz) : 'Never (unreachable date)';
+
+      // Only plot timeline ticks & collision slots for schedules that can actually fire
+      if (canFire) {
+        const rawSlots: number[] = [];
+        for (const h of parsed.cron.hour.values) {
+          for (const m of parsed.cron.minute.values) {
+            rawSlots.push(h * 60 + m);
+          }
+        }
+        slots24h = rawSlots;
+
+        // Record sparse/fixed schedule slots into collision heatmap
+        const isTooFrequent =
+          parsed.cron.hour.values.length > 6 && parsed.cron.minute.values.length > 4;
+        if (!isTooFrequent) {
+          const label = job.jobName
+            ? `${job.jobName} (${job.file}:${job.line})`
+            : `${job.file}:${job.line}`;
+          for (const slot of rawSlots) {
+            const arr = slotBuckets.get(slot) ?? [];
+            arr.push(label);
+            slotBuckets.set(slot, arr);
+          }
+        }
+      }
 
       if (effectiveTz.toUpperCase() !== 'UTC' && effectiveTz.toUpperCase() !== 'ETC/UTC') {
         dstIssues = findDstIssues(parsed.cron, effectiveTz, year);
@@ -624,10 +629,17 @@ export function generateHtmlReport(
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--ink-secondary);
-      margin-top: 2px;
+      margin-top: 3px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
+    }
+
+    .expr-code {
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
 
     .lane-track {
@@ -711,6 +723,7 @@ export function generateHtmlReport(
       font-family: var(--font-mono);
       font-size: 12px;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .badge {
@@ -1016,7 +1029,7 @@ export function generateHtmlReport(
           const meta = el('div', 'lane-meta');
           meta.appendChild(el('div', 'lane-title', job.jobName));
           const exprLine = el('div', 'lane-expr');
-          exprLine.appendChild(el('span', '', job.expression));
+          exprLine.appendChild(el('span', 'expr-code', job.expression));
           exprLine.appendChild(el('span', 'badge badge-platform', job.platform));
           meta.appendChild(exprLine);
 

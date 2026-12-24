@@ -68,4 +68,32 @@ describe('cronvet HTML timeline report', () => {
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('\\u003c/script\\u003e');
   });
+
+  it('does not plot firing ticks or collisions for unreachable dates like Feb 30', () => {
+    const jobs: CronJobEntry[] = [
+      {
+        expression: '0 12 30 2 *',
+        platform: 'kubernetes',
+        file: 'k8s/leap.yaml',
+        line: 5,
+        jobName: 'impossible-job',
+        timeZone: 'UTC',
+        timeZoneSource: 'explicit',
+      },
+      {
+        expression: '0 12 * * *',
+        platform: 'vercel',
+        file: 'vercel.json',
+        line: 4,
+        jobName: '/api/noon',
+        timeZone: 'UTC',
+        timeZoneSource: 'platform-default',
+      },
+    ];
+    const result = lintJobs(jobs, { year: 2026 });
+    const data = buildReportData(result, { year: 2026 });
+    expect(data.jobs[0]?.slots24h).toEqual([]);
+    expect(data.jobs[0]?.nextRun).toContain('Never');
+    expect(data.collisions).toEqual([]);
+  });
 });
