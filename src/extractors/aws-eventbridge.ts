@@ -2,7 +2,7 @@ import type { CronJobEntry, Extractor } from '../types.js';
 
 // AWS uses a trailing year, not leading seconds. Never turn a year-limited
 // schedule into one that repeats every year.
-function toPosix(value: string): string | undefined {
+export function normalizeAwsCron(value: string): string | undefined {
   const match = /^cron\(([^()]+)\)$/.exec(value);
   if (!match) return;
   const fields = match[1]!.trim().split(/\s+/);
@@ -76,7 +76,7 @@ export const awsEventBridgeExtractor: Extractor = {
       const scheduler = type === (sam ? 'ScheduleV2' : 'AWS::Scheduler::Schedule');
       if (!scheduler && type !== (sam ? 'Schedule' : 'AWS::Events::Rule')) continue;
       if (schedule.key !== (type === 'Schedule' ? 'Schedule' : 'ScheduleExpression')) continue;
-      const expression = toPosix(schedule.value);
+      const expression = normalizeAwsCron(schedule.value);
       if (!expression) continue;
       if (scheduler && zone !== undefined && !/^[\w+./-]+$/.test(zone)) continue;
       const timeZone = scheduler ? zone : undefined;

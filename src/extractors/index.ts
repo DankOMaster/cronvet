@@ -13,6 +13,7 @@ import { netlifyExtractor } from './netlify.js';
 import { nomadExtractor } from './nomad.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
+import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
 
 export { awsEventBridgeExtractor } from './aws-eventbridge.js';
@@ -25,6 +26,7 @@ export { netlifyExtractor } from './netlify.js';
 export { nomadExtractor } from './nomad.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
+export { terraformExtractor } from './terraform.js';
 export { vercelExtractor } from './vercel.js';
 
 export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
@@ -39,11 +41,13 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   netlifyExtractor,
   awsEventBridgeExtractor,
   nomadExtractor,
+  terraformExtractor,
 ];
 
 const IGNORED_DIRS = new Set([
   'node_modules',
   '.git',
+  '.terraform',
   'dist',
   'build',
   'coverage',

@@ -9,6 +9,7 @@ const UTC_ONLY_PLATFORMS = new Set<Platform>([
   'netlify',
   'aws-eventbridge',
   'nomad',
+  'terraform',
 ]);
 
 function pad2(n: number): string {

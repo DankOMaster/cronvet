@@ -54,6 +54,7 @@ export type Platform =
   | 'netlify'
   | 'aws-eventbridge'
   | 'nomad'
+  | 'terraform'
   | 'generic';
 
 export interface CronJobEntry {
