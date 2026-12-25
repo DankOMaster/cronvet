@@ -1,5 +1,5 @@
 name: 'cronvet'
-description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, Render, pg_cron, and Netlify — catch DST bugs and collisions in PRs.'
+description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, Unix crontabs, Render, pg_cron, Netlify, and AWS EventBridge.'
 author: 'DankOMaster'
 
 branding:
@@ -11,6 +11,10 @@ inputs:
     description: 'Directory to scan for cron schedules'
     required: false
     default: '.'
+  version:
+    description: 'Optional @dankomaster/cronvet npm version to run (defaults to latest)'
+    required: false
+    default: ''
   tz:
     description: 'Optional IANA timezone to audit DST impact (e.g. America/New_York)'
     required: false
@@ -59,6 +63,7 @@ runs:
       shell: bash
       env:
         CRONVET_PATH: ${{ inputs.path }}
+        CRONVET_VERSION: ${{ inputs.version }}
         CRONVET_TZ: ${{ inputs.tz }}
         CRONVET_YEAR: ${{ inputs.year }}
         CRONVET_STRICT: ${{ inputs.strict }}
@@ -68,6 +73,11 @@ runs:
         CRONVET_REPORT_PATH: ${{ inputs.report-path }}
         CRONVET_SARIF_FILE: ${{ inputs.sarif-file }}
       run: |
+        CRONVET_PKG="@dankomaster/cronvet"
+        if [ -n "$CRONVET_VERSION" ]; then
+          CRONVET_PKG="@dankomaster/cronvet@$CRONVET_VERSION"
+        fi
+
         ARGS=("check" "$CRONVET_PATH" "--format" "$CRONVET_FORMAT")
         if [ -n "$CRONVET_TZ" ]; then
           ARGS+=("--tz" "$CRONVET_TZ")
@@ -93,7 +103,10 @@ runs:
           if [ -n "$CRONVET_YEAR" ]; then
             REPORT_ARGS+=("--year" "$CRONVET_YEAR")
           fi
-          npx -y @dankomaster/cronvet "${REPORT_ARGS[@]}"
+          if [ -n "$CRONVET_IGNORE" ]; then
+            REPORT_ARGS+=("--ignore" "$CRONVET_IGNORE")
+          fi
+          npx -y "$CRONVET_PKG" "${REPORT_ARGS[@]}"
         fi
 
         if [ -n "$CRONVET_SARIF_FILE" ]; then
@@ -108,7 +121,7 @@ runs:
             SARIF_ARGS+=("--ignore" "$CRONVET_IGNORE")
           fi
           mkdir -p "$(dirname "$CRONVET_SARIF_FILE")"
-          npx -y @dankomaster/cronvet "${SARIF_ARGS[@]}" > "$CRONVET_SARIF_FILE" || true
+          npx -y "$CRONVET_PKG" "${SARIF_ARGS[@]}" > "$CRONVET_SARIF_FILE" || true
         fi
 
         if [ -n "$GITHUB_STEP_SUMMARY" ]; then
@@ -122,7 +135,7 @@ runs:
           if [ -n "$CRONVET_IGNORE" ]; then
             SUMMARY_ARGS+=("--ignore" "$CRONVET_IGNORE")
           fi
-          npx -y @dankomaster/cronvet "${SUMMARY_ARGS[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+          npx -y "$CRONVET_PKG" "${SUMMARY_ARGS[@]}" >> "$GITHUB_STEP_SUMMARY" || true
         fi
 
-        npx -y @dankomaster/cronvet "${ARGS[@]}"
+        npx -y "$CRONVET_PKG" "${ARGS[@]}"

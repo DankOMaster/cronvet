@@ -199,4 +199,44 @@ describe('cronvet CLI', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('lists discovered schedules in pretty, json, and markdown formats with --platform filtering', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cronvet-list-test-'));
+    try {
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true });
+      writeFileSync(
+        join(dir, '.github', 'workflows', 'ci.yml'),
+        ['name: Nightly', 'on:', '  schedule:', "    - cron: '15 3 * * *'"].join('\n'),
+      );
+      writeFileSync(
+        join(dir, 'crontab'),
+        ['CRON_TZ=America/New_York', '0 9 * * 1-5 /usr/local/bin/report'].join('\n'),
+      );
+
+      const pretty = captureCli(['list', dir, '--tz', 'UTC']);
+      expect(pretty.code).toBe(0);
+      expect(pretty.stdout).toContain('found 2 schedule(s)');
+      expect(pretty.stdout).toContain('15 3 * * *');
+      expect(pretty.stdout).toContain('0 9 * * 1-5');
+
+      const filtered = captureCli(['list', dir, '--platform', 'crontab', '--format', 'json']);
+      expect(filtered.code).toBe(0);
+      const parsed = JSON.parse(filtered.stdout) as {
+        schedules: Array<{ platform: string; expression: string; timeZone: string }>;
+      };
+      expect(parsed.schedules).toHaveLength(1);
+      expect(parsed.schedules[0]).toMatchObject({
+        platform: 'crontab',
+        expression: '0 9 * * 1-5',
+        timeZone: 'America/New_York',
+      });
+
+      const md = captureCli(['list', dir, '--format', 'markdown']);
+      expect(md.code).toBe(0);
+      expect(md.stdout).toContain('## cronvet Schedule Inventory');
+      expect(md.stdout).toContain('| Location | Platform | Expression | Timezone | Next Run | Meaning |');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

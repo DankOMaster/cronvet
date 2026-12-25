@@ -156,11 +156,66 @@ export function formatPretty(result: CheckResult, useColor: boolean): string {
   return lines.join('\n');
 }
 
+export interface ListedSchedule {
+  file: string;
+  line: number;
+  platform: string;
+  jobName?: string;
+  expression: string;
+  timeZone: string;
+  meaning: string;
+  nextRun: string;
+}
+
+export function formatListMarkdown(entries: ListedSchedule[], filesScanned: number): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Schedule Inventory');
+  lines.push('');
+  lines.push(`- **Files scanned:** ${filesScanned} · **Schedules:** ${entries.length}`);
+  lines.push('');
+  if (entries.length === 0) {
+    lines.push('No scheduled jobs found.');
+    return lines.join('\n');
+  }
+  lines.push('| Location | Platform | Expression | Timezone | Next Run | Meaning |');
+  lines.push('| :--- | :--- | :--- | :--- | :--- | :--- |');
+  for (const e of entries) {
+    const loc = `\`${escapeMarkdownCell(`${e.file}:${e.line}`)}\``;
+    const plat = e.jobName ? `${escapeMarkdownCell(e.platform)} (${escapeMarkdownCell(e.jobName)})` : escapeMarkdownCell(e.platform);
+    lines.push(
+      `| ${loc} | ${plat} | \`${escapeMarkdownCell(e.expression)}\` | ${escapeMarkdownCell(e.timeZone)} | ${escapeMarkdownCell(e.nextRun)} | ${escapeMarkdownCell(e.meaning)} |`,
+    );
+  }
+  return lines.join('\n');
+}
+
+export function formatListPretty(entries: ListedSchedule[], filesScanned: number, useColor: boolean): string {
+  const c = (code: string, text: string): string =>
+    useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const lines: string[] = [];
+  lines.push(`cronvet scanned ${filesScanned} file(s), found ${entries.length} schedule(s).`);
+  if (entries.length === 0) {
+    return lines.join('\n');
+  }
+  lines.push('');
+  for (const e of entries) {
+    const loc = c('1', `${e.file}:${e.line}`);
+    const meta = e.jobName ? ` (${e.platform} · ${e.jobName})` : ` (${e.platform})`;
+    lines.push(`${loc}${c('90', meta)}`);
+    lines.push(`  Expr   : ${c('36', e.expression)} (${e.timeZone})`);
+    lines.push(`  Meaning: ${e.meaning}`);
+    lines.push(`  Next   : ${e.nextRun}`);
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd();
+}
+
 function getHelpText(): string {
   return `cronvet v${pkg.version} — Cross-platform cron linter & DST simulator
 
 Usage:
   cronvet check [dir] [options]       Scan a repo for cron bugs, DST hazards & collisions
+  cronvet list [dir] [options]        List all discovered schedules with next run & meaning
   cronvet init [dir] [options]        Create a .cronvetrc.json config in a repository
   cronvet report [dir] [options]      Generate an interactive HTML timeline & DST report
   cronvet explain "<expr>" [options]  Explain a cron expression, next runs & DST impact
@@ -173,6 +228,11 @@ Options (check):
   --ignore <ids>        Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)
   --strict              Exit with code 1 on warnings as well as errors
   --fail-on <level>     Exit code threshold: error (default), warning, info, or none
+
+Options (list):
+  --tz <IANA>           Display next runs in a timezone (default: config or UTC)
+  --format <fmt>        Output format: pretty (default), json, markdown
+  --platform <ids>      Filter by comma-separated platform IDs (e.g. github-actions,crontab)
 
 Options (init):
   --tz <IANA>           Default IANA timezone for .cronvetrc.json (default: detected or UTC)
@@ -239,6 +299,72 @@ export function runCli(
   if (Number.isNaN(yearFlag) || yearFlag < 1970 || yearFlag > 2100) {
     io.stderr(`Error: Invalid --year "${String(flags.year)}". Expected a year between 1970 and 2100.`);
     return 2;
+  }
+
+  if (command === 'list') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const platformFilter =
+      typeof flags.platform === 'string'
+        ? new Set(
+            flags.platform
+              .split(',')
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean),
+          )
+        : null;
+
+    let projectConfig: CronvetConfig;
+    try {
+      projectConfig = loadProjectConfig(targetDir).config;
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    const defaultTz = tzFlag ?? projectConfig.timeZone ?? 'UTC';
+    const scan = scanDirectory(targetDir, undefined, projectConfig.exclude ?? []);
+    const filteredJobs = platformFilter
+      ? scan.jobs.filter((j) => platformFilter.has(j.platform.toLowerCase()))
+      : scan.jobs;
+
+    const entries: ListedSchedule[] = filteredJobs.map((job) => {
+      const parsed = parseCron(job.expression);
+      const effectiveTz =
+        (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge') && job.timeZone
+          ? job.timeZone
+          : defaultTz;
+      let meaning = 'Invalid cron expression';
+      let nextRun = '—';
+      if (parsed.ok) {
+        meaning = explainCron(job.expression);
+        const runs = getNextRuns(parsed.cron, { count: 1, timeZone: effectiveTz });
+        nextRun = runs[0] ? formatZonedDate(runs[0], effectiveTz) : 'Never (unreachable date)';
+      }
+      return {
+        file: job.file,
+        line: job.line,
+        platform: job.platform,
+        ...(job.jobName ? { jobName: job.jobName } : {}),
+        expression: job.expression,
+        timeZone: effectiveTz,
+        meaning,
+        nextRun,
+      };
+    });
+
+    if (format === 'json') {
+      io.stdout(JSON.stringify({ filesScanned: scan.filesScanned, schedules: entries }, null, 2));
+    } else if (format === 'markdown') {
+      io.stdout(formatListMarkdown(entries, scan.filesScanned));
+    } else if (format === 'pretty') {
+      const useColor = Boolean(io.isTty) && !flags['no-color'];
+      io.stdout(formatListPretty(entries, scan.filesScanned, useColor));
+    } else {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or markdown.`);
+      return 2;
+    }
+    return 0;
   }
 
   if (command === 'init') {

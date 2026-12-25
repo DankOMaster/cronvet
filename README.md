@@ -1,5 +1,10 @@
 # cronvet
 
+[![npm version](https://img.shields.io/npm/v/@dankomaster/cronvet.svg)](https://www.npmjs.com/package/@dankomaster/cronvet)
+[![CI](https://github.com/DankOMaster/cronvet/actions/workflows/ci.yml/badge.svg)](https://github.com/DankOMaster/cronvet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](./package.json)
+
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
 Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, and **AWS EventBridge**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
@@ -12,6 +17,7 @@ Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **V
 - **Midnight "thundering herd" collisions** where multiple jobs fire at the exact same minute (`CV006`)
 - **Duplicate schedules** declared twice in the same file/target (`CV007`)
 - **Uneven `*/N` step intervals** like `*/45` or `*/7` that silently reset at `:00` / `00:00` (`CV008`)
+- **Wildcard-minute traps** like `* 9 * * *` (fires 60 times between 09:00–09:59 instead of once!) & every-minute runs (`CV009`)
 
 ---
 
@@ -36,10 +42,11 @@ npx @dankomaster/cronvet check . --format github
 npx @dankomaster/cronvet check . --fail-on warning   # error (default), warning, info, or none
 ```
 
-Bootstrap a `.cronvetrc.json` config file by scanning your repository:
+Bootstrap a `.cronvetrc.json` config file by scanning your repository, or inventory every scheduled job across platforms:
 
 ```bash
 npx @dankomaster/cronvet init . --tz America/New_York
+npx @dankomaster/cronvet list . --tz America/New_York --format markdown
 ```
 
 ### 2. Generate an interactive visual timeline & DST HTML report
@@ -109,6 +116,7 @@ Want to add Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING
 | `CV006` | `thundering-herd` | `warning` | Multiple scheduled jobs across the repo colliding at the exact same minute |
 | `CV007` | `duplicate-schedule` | `warning` | Exact duplicate normalized cron schedule declared twice in the same file/target |
 | `CV008` | `uneven-step` | `warning` | Non-divisor `*/N` steps in minute (`60 % N !== 0`) or hour (`24 % N !== 0`) that silently reset at `:00` / `00:00` |
+| `CV009` | `wildcard-minute-trap` | `warning` / `info` | Wildcard minute `*` paired with a specific hour (e.g. `* 9 * * *` fires 60 times!) and every-minute (`* * * * *`) schedules |
 
 ---
 

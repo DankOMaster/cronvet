@@ -14,7 +14,7 @@ function makeJob(overrides: Partial<CronJobEntry>): CronJobEntry {
   };
 }
 
-describe('cronvet lint rules (CV001–CV008)', () => {
+describe('cronvet lint rules (CV001–CV009)', () => {
   it('CV001 catches invalid syntax', () => {
     const res = lintJobs([makeJob({ expression: '99 * * * *' })]);
     expect(res.diagnostics.some((d) => d.ruleId === 'CV001' && d.severity === 'error')).toBe(true);
@@ -162,6 +162,36 @@ describe('cronvet lint rules (CV001–CV008)', () => {
       makeJob({ expression: '5/15 * * * *' }),
     ]);
     expect(clean.diagnostics.some((d) => d.ruleId === 'CV008')).toBe(false);
+  });
+
+  it('CV009 catches wildcard-minute traps (* 9 * * *) and flags every-minute (* * * * *) schedules', () => {
+    const trap = lintJobs([makeJob({ expression: '* 9 * * *' })]);
+    const dTrap = trap.diagnostics.find((d) => d.ruleId === 'CV009');
+    expect(dTrap).toBeDefined();
+    expect(dTrap!.severity).toBe('warning');
+    expect(dTrap!.message).toContain('60 times');
+    expect(dTrap!.hint).toContain('0 9 * * *');
+
+    const rangeTrap = lintJobs([makeJob({ expression: '*/1 2-4 * * 1-5' })]);
+    const dRange = rangeTrap.diagnostics.find((d) => d.ruleId === 'CV009');
+    expect(dRange).toBeDefined();
+    expect(dRange!.severity).toBe('warning');
+    expect(dRange!.message).toContain('180 times');
+    expect(dRange!.hint).toContain('0 2-4 * * 1-5');
+
+    const everyMinute = lintJobs([makeJob({ expression: '* * * * *' })]);
+    const dEvery = everyMinute.diagnostics.find((d) => d.ruleId === 'CV009');
+    expect(dEvery).toBeDefined();
+    expect(dEvery!.severity).toBe('info');
+    expect(dEvery!.message).toContain('525,600');
+
+    // Explicit minute or stepped minute (*/5) should NOT trigger CV009
+    const clean = lintJobs([
+      makeJob({ expression: '0 9 * * *' }),
+      makeJob({ expression: '*/5 9 * * *' }),
+      makeJob({ expression: '@daily' }),
+    ]);
+    expect(clean.diagnostics.some((d) => d.ruleId === 'CV009')).toBe(false);
   });
 
   it('respects ignoreRules', () => {

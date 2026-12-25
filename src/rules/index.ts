@@ -14,6 +14,7 @@ import { invalidSyntaxRule } from './invalid-syntax.js';
 import { platformLimitsRule } from './platform-limits.js';
 import { thunderingHerdRule } from './thundering-herd.js';
 import { unevenStepRule } from './uneven-step.js';
+import { wildcardMinuteTrapRule } from './wildcard-minute-trap.js';
 
 export { domDowOrTrapRule } from './dom-dow-or-trap.js';
 export { dstTransitionRule } from './dst-transition.js';
@@ -23,6 +24,7 @@ export { invalidSyntaxRule } from './invalid-syntax.js';
 export { platformLimitsRule } from './platform-limits.js';
 export { thunderingHerdRule } from './thundering-herd.js';
 export { unevenStepRule } from './uneven-step.js';
+export { wildcardMinuteTrapRule } from './wildcard-minute-trap.js';
 
 export const BUILTIN_RULES: readonly LintRule[] = [
   invalidSyntaxRule,
@@ -33,6 +35,7 @@ export const BUILTIN_RULES: readonly LintRule[] = [
   thunderingHerdRule,
   duplicateScheduleRule,
   unevenStepRule,
+  wildcardMinuteTrapRule,
 ];
 
 export interface RunRulesOptions {
