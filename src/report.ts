@@ -118,7 +118,7 @@ export function buildReportData(
   const jobs: ReportJobRow[] = result.jobs.map((job: CronJobEntry, idx: number) => {
     const parsed = parseCron(job.expression);
     const effectiveTz =
-      (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge') && job.timeZone
+      (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge' || job.platform === 'nomad') && job.timeZone
         ? job.timeZone
         : auditTimeZone;
 

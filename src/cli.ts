@@ -331,7 +331,7 @@ export function runCli(
     const entries: ListedSchedule[] = filteredJobs.map((job) => {
       const parsed = parseCron(job.expression);
       const effectiveTz =
-        (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge') && job.timeZone
+        (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge' || job.platform === 'nomad') && job.timeZone
           ? job.timeZone
           : defaultTz;
       let meaning = 'Invalid cron expression';
