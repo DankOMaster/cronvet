@@ -19,7 +19,7 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | Month | GitHub Stars | Forks | npm Monthly Downloads | Dependent Repos | Unique External Contributors (12m) | Open / Closed Issues |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 2026-12 | 0 | 0 | 0 | 0 | 0 | 0 / 0 |
+| 2026-12 | 0 | 0 | 0 | 0 | 0 | 5 / 0 |
 
 ---
 
@@ -56,5 +56,6 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 | # | Date | Repository | PR Link | Category (Bug / Test / Docs / Feature) | Status | Maintainer Feedback & Takeaways |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
 | 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | Open | Verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
+| 2 | 2026-12-24 | `nazarli-shabnam/devkit` | [PR #190](https://github.com/nazarli-shabnam/devkit/pull/190) (Closes #160) | Bug + Tests | Open | Verified `npm run lint` (0 errors), `npm test` (45/45 suites, 466/466 tests), `require('.')` exits 0, and 0 `.map` files in tarball |
 
-**Running Total (12-month rolling window):** `0 / 100` merged external PRs.
+**Running Total (12-month rolling window):** `0 / 100` merged external PRs (`2` open and awaiting maintainer review).
