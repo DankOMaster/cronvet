@@ -10,8 +10,10 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | Version | Date | Highlights | Tests Passing |
 | :--- | :--- | :--- | :---: |
-| `v0.1.0` | 2026-12-24 | Phase 1 MVP: zero-dep cron parser, IANA DST transition simulator, GitHub Actions/Vercel/Cloudflare extractors, 6 core lint rules (`CV001`–`CV006`), CLI (`check`, `explain`, `next`), `expectCron` test helper | 28 / 28 |
-| `v0.2.0` | 2026-12-24 | Phase 2 shipped to GitHub (`DankOMaster/cronvet`): 6 platform extractors, reusable GitHub Action (`action.yml`), Impeccable-styled interactive HTML timeline & DST report (`cronvet report`), CI passing on Node 20/22/24 | 34 / 34 |
+| `v0.1.0` | 2026-12-24 | Initial GitHub Release (`v0.1.0` / `v0`): zero-dep cron parser, IANA DST transition simulator, 6 platform extractors, 6 lint rules (`CV001`–`CV006`), reusable GitHub Action, Impeccable HTML report, `expectCron` test helper | 34 / 34 |
+| `v0.2.0` | 2026-12-24 | Added `.cronvetrc.json` / `cronvet.config.json` config + exclude globs, `CV007` (`duplicate-schedule`) rule, `--format markdown`, and automatic `$GITHUB_STEP_SUMMARY` in `action.yml` | 37 / 37 |
+| `v0.3.0` | 2026-12-24 | Added PostgreSQL / Supabase `pg_cron` SQL extractor (`*.sql`), inline `cronvet-ignore` comment suppressions (`#`, `//`, `--`, `/* */`), and SARIF 2.1.0 output (`--format sarif` + `sarif-file` in `action.yml`) | 44 / 44 |
+| `v0.4.0` | 2026-12-24 | Added Netlify Scheduled Functions extractor (`netlify.toml`), `CV008` (`uneven-step`) rule, `cronvet init` CLI config scaffold, and `--fail-on <error\|warning\|info\|none>` | 53 / 53 |
 
 ---
 
@@ -56,6 +58,12 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 | # | Date | Repository | PR Link | Category (Bug / Test / Docs / Feature) | Status | Maintainer Feedback & Takeaways |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
 | 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | Open | Verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
-| 2 | 2026-12-24 | `nazarli-shabnam/devkit` | [PR #190](https://github.com/nazarli-shabnam/devkit/pull/190) (Closes #160) | Bug + Tests | Open | Verified `npm run lint` (0 errors), `npm test` (45/45 suites, 466/466 tests), `require('.')` exits 0, and 0 `.map` files in tarball |
+| 2 | 2026-12-24 | `nazarli-shabnam/devkit` | [PR #190](https://github.com/nazarli-shabnam/devkit/pull/190) (Closes #160) | Bug + Tests | Open | Verified `npm run lint` (0 errors), `npm test` (45/45 suites, 466/466 tests), `require('.')` exits 0, 0 `.map` files in tarball; addressed CodeRabbit review (`sourceRoot` + `fs.existsSync` check) |
+| 3 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #286](https://github.com/valtoryn/warehouse-robotics/pull/286) (Follow-up to #263) | Tests | **Merged** | Merged by `@bhogesararam23`, who verified tests caught broken `quantity`/`priority`/`limit` checks and suggested #262 or #264 next |
+| 4 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #289](https://github.com/valtoryn/warehouse-robotics/pull/289) (Fixes #262) | Bug + Tests | **Merged** | Approved & merged by `@bhogesararam23` with all 5 CI checks green; praised claiming #262 first, strict non-string `sku` handling, and reporting Windows-only test findings |
+| 5 | 2026-12-24 | `namasteadi/PAM` | [PR #42](https://github.com/namasteadi/PAM/pull/42) (Fixes #34) | Bug + Tests | Open | Claimed #34 first; disabled Slack, Jev, web search & web alerts (including `*_FILE` secret settings) in `tests/conftest.py` before `pam.config` import; added `tests/test_config_isolation.py` (`64 / 64` offline tests pass) |
+| 6 | 2026-12-24 | `ActuallySeamless/Wheelshift` | [PR #28](https://github.com/ActuallySeamless/Wheelshift/pull/28) (Fixes #11) | Tests | Open | Claimed #11 first; added synthetic `ZipFile` tests for duplicate ZIP members & ambiguous `.data/` normalized paths (`33 / 33` tests + `ruff check` + `ruff format --check` pass) |
+| 7 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #290](https://github.com/valtoryn/warehouse-robotics/pull/290) (Fixes #264) | Bug + Tests | Open | Claimed #264 first; added module-level `_finite_number` validation in `coordinator_charging.py` (preserving 65-method invariant), enforced `[0.0, 1.0]` battery & non-negative distance (`67 / 67` tests, `ruff`, `mypy --platform linux`, `check_docs` pass) |
+| 8 | 2026-12-24 | `sruja-ai/sruja` | [PR #728](https://github.com/sruja-ai/sruja/pull/728) (Fixes #702) | Bug + Tests | Open | Claimed #702 first; gated empty-diagram freshness & `missing-owner` checks in `src/io/maintenance.ts` while keeping expiring links & drawn sibling diagrams (`29 / 29` targeted tests, `oxlint`, `tsc -b`, `vite build` pass) |
 
-**Running Total (12-month rolling window):** `0 / 100` merged external PRs (`2` open and awaiting maintainer review).
+**Running Total (12-month rolling window):** `2 / 100` merged external PRs (`6` open across `6` distinct TypeScript & Python repos).

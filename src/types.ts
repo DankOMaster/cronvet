@@ -49,6 +49,8 @@ export type Platform =
   | 'kubernetes'
   | 'gitlab-ci'
   | 'render'
+  | 'pg-cron'
+  | 'netlify'
   | 'aws-eventbridge'
   | 'generic';
 
@@ -67,6 +69,11 @@ export interface CronJobEntry {
   timeZone?: string;
   /** Where the timezone came from. */
   timeZoneSource: 'explicit' | 'platform-default' | 'inferred';
+  /**
+   * Optional rule IDs/names suppressed via inline comments (e.g. `# cronvet-ignore CV005`).
+   * `['*']` suppresses all rules for this job entry.
+   */
+  ignoredRules?: string[];
 }
 
 export interface ZonedDateParts {
@@ -150,6 +157,8 @@ export interface CheckOptions {
   year?: number;
   /** Rule IDs to disable (e.g. ["CV006"]). */
   ignoreRules?: string[];
+  /** Path prefixes or glob patterns to exclude from scanning. */
+  exclude?: string[];
   /** Custom extractors to append to the built-in registry. */
   extractors?: Extractor[];
   /** Custom rules to append to the built-in registry. */

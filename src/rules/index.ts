@@ -8,17 +8,21 @@ import type {
 } from '../types.js';
 import { domDowOrTrapRule } from './dom-dow-or-trap.js';
 import { dstTransitionRule } from './dst-transition.js';
+import { duplicateScheduleRule } from './duplicate-schedule.js';
 import { impossibleDateRule } from './impossible-date.js';
 import { invalidSyntaxRule } from './invalid-syntax.js';
 import { platformLimitsRule } from './platform-limits.js';
 import { thunderingHerdRule } from './thundering-herd.js';
+import { unevenStepRule } from './uneven-step.js';
 
 export { domDowOrTrapRule } from './dom-dow-or-trap.js';
 export { dstTransitionRule } from './dst-transition.js';
+export { duplicateScheduleRule } from './duplicate-schedule.js';
 export { impossibleDateRule } from './impossible-date.js';
 export { invalidSyntaxRule } from './invalid-syntax.js';
 export { platformLimitsRule } from './platform-limits.js';
 export { thunderingHerdRule } from './thundering-herd.js';
+export { unevenStepRule } from './uneven-step.js';
 
 export const BUILTIN_RULES: readonly LintRule[] = [
   invalidSyntaxRule,
@@ -27,6 +31,8 @@ export const BUILTIN_RULES: readonly LintRule[] = [
   dstTransitionRule,
   platformLimitsRule,
   thunderingHerdRule,
+  duplicateScheduleRule,
+  unevenStepRule,
 ];
 
 export interface RunRulesOptions {
@@ -55,14 +61,50 @@ export function runRules(
     year: options.year ?? new Date().getUTCFullYear(),
   };
 
+  const allRules = [...BUILTIN_RULES, ...(options.extraRules ?? [])];
+  const ruleNameById = new Map<string, string>();
+  for (const rule of allRules) {
+    ruleNameById.set(rule.id.toUpperCase(), rule.name.toUpperCase());
+  }
+
   const ignored = new Set((options.ignoreRules ?? []).map((r) => r.toUpperCase()));
-  const activeRules = [...BUILTIN_RULES, ...(options.extraRules ?? [])].filter(
+  const activeRules = allRules.filter(
     (rule) => !ignored.has(rule.id.toUpperCase()) && !ignored.has(rule.name.toUpperCase()),
   );
 
+  // Index inline per-job suppressions (`# cronvet-ignore ...`) by (file, line, expression)
+  const inlineIgnoreByJob = new Map<string, Set<string>>();
+  for (const job of jobs) {
+    if (!job.ignoredRules || job.ignoredRules.length === 0) continue;
+    const key = `${job.file}\0${job.line}\0${job.expression}`;
+    let set = inlineIgnoreByJob.get(key);
+    if (!set) {
+      set = new Set<string>();
+      inlineIgnoreByJob.set(key, set);
+    }
+    for (const token of job.ignoredRules) {
+      set.add(token.toUpperCase());
+    }
+  }
+
   const diagnostics: LintDiagnostic[] = [];
   for (const rule of activeRules) {
-    diagnostics.push(...rule.check(context));
+    for (const d of rule.check(context)) {
+      const key = `${d.file}\0${d.line}\0${d.expression}`;
+      const suppressed = inlineIgnoreByJob.get(key);
+      if (suppressed) {
+        const idUpper = d.ruleId.toUpperCase();
+        const nameUpper = ruleNameById.get(idUpper);
+        if (
+          suppressed.has('*') ||
+          suppressed.has(idUpper) ||
+          (nameUpper !== undefined && suppressed.has(nameUpper))
+        ) {
+          continue;
+        }
+      }
+      diagnostics.push(d);
+    }
   }
 
   // Deterministic ordering: file -> line -> ruleId

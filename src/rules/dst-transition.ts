@@ -6,6 +6,7 @@ const UTC_ONLY_PLATFORMS = new Set<Platform>([
   'vercel',
   'cloudflare-workers',
   'render',
+  'netlify',
   'aws-eventbridge',
 ]);
 

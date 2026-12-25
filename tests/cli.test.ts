@@ -58,6 +58,20 @@ describe('cronvet CLI', () => {
       expect(github.code).toBe(1);
       expect(github.stdout).toContain('::error file=.github/workflows/sync.yml,line=4::[CV002]');
 
+      const md = captureCli(['check', dir, '--format', 'markdown']);
+      expect(md.code).toBe(1);
+      expect(md.stdout).toContain('## cronvet Schedule Audit');
+      expect(md.stdout).toContain('| **ERROR** | `CV002` |');
+
+      const sarif = captureCli(['check', dir, '--format', 'sarif']);
+      expect(sarif.code).toBe(1);
+      const sarifParsed = JSON.parse(sarif.stdout) as {
+        version: string;
+        runs: Array<{ results: Array<{ ruleId: string; level: string }> }>;
+      };
+      expect(sarifParsed.version).toBe('2.1.0');
+      expect(sarifParsed.runs[0]!.results.some((r) => r.ruleId === 'CV002' && r.level === 'error')).toBe(true);
+
       const json = captureCli(['check', dir, '--format', 'json']);
       expect(json.code).toBe(1);
       const parsed = JSON.parse(json.stdout) as { errorCount: number; warningCount: number };
@@ -80,6 +94,107 @@ describe('cronvet CLI', () => {
       const html = readFileSync(reportFile, 'utf8');
       expect(html).toContain('cronvet-data');
       expect(html).toContain('America/New_York');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('initializes .cronvetrc.json with `cronvet init` and refuses overwrite without --force', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cronvet-init-test-'));
+    try {
+      writeFileSync(
+        join(dir, 'netlify.toml'),
+        ['[functions."digest"]', '  schedule = "0 9 * * 1-5"'].join('\n'),
+      );
+
+      const first = captureCli(['init', dir, '--tz', 'America/New_York', '--strict']);
+      expect(first.code).toBe(0);
+      expect(first.stdout).toContain('Created');
+      expect(first.stdout).toContain('netlify');
+
+      const configPath = join(dir, '.cronvetrc.json');
+      expect(existsSync(configPath)).toBe(true);
+      const written = JSON.parse(readFileSync(configPath, 'utf8')) as {
+        timeZone: string;
+        strict: boolean;
+        ignoreRules: string[];
+        exclude: string[];
+      };
+      expect(written).toEqual({
+        timeZone: 'America/New_York',
+        strict: true,
+        ignoreRules: [],
+        exclude: [],
+      });
+
+      // Second run without --force must exit 1 and preserve existing config
+      const conflict = captureCli(['init', dir, '--tz', 'Europe/London']);
+      expect(conflict.code).toBe(1);
+      expect(conflict.stderr).toContain('already exists');
+      expect(conflict.stderr).toContain('--force');
+      const stillOriginal = JSON.parse(readFileSync(configPath, 'utf8')) as { timeZone: string };
+      expect(stillOriginal.timeZone).toBe('America/New_York');
+
+      // With --force it overwrites cleanly
+      const forced = captureCli(['init', dir, '--tz', 'Europe/London', '--force']);
+      expect(forced.code).toBe(0);
+      const updated = JSON.parse(readFileSync(configPath, 'utf8')) as {
+        timeZone: string;
+        strict: boolean;
+      };
+      expect(updated.timeZone).toBe('Europe/London');
+      expect(updated.strict).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('respects --fail-on <error|warning|info|none> thresholds cleanly', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cronvet-failon-test-'));
+    try {
+      // Case 1: Only an info diagnostic (GitHub Actions top-of-hour :00 advisory)
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true });
+      writeFileSync(
+        join(dir, '.github', 'workflows', 'hourly.yml'),
+        ['name: Hourly', 'on:', '  schedule:', "    - cron: '0 9 * * 1-5'"].join('\n'),
+      );
+
+      expect(captureCli(['check', dir]).code).toBe(0);
+      expect(captureCli(['check', dir, '--fail-on', 'error']).code).toBe(0);
+      expect(captureCli(['check', dir, '--fail-on', 'warning']).code).toBe(0);
+      expect(captureCli(['check', dir, '--fail-on', 'info']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'none']).code).toBe(0);
+
+      // Case 2: Add a warning diagnostic (CV008 uneven step */45)
+      writeFileSync(
+        join(dir, 'netlify.toml'),
+        ['[functions."uneven"]', '  schedule = "*/45 * * * *"'].join('\n'),
+      );
+
+      expect(captureCli(['check', dir, '--fail-on', 'error']).code).toBe(0);
+      expect(captureCli(['check', dir, '--fail-on', 'warning']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'info']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'none']).code).toBe(0);
+
+      // Case 3: Add an error diagnostic (CV002 impossible date) + strict config
+      writeFileSync(
+        join(dir, '.cronvetrc.json'),
+        JSON.stringify({ strict: true }, null, 2),
+      );
+      writeFileSync(
+        join(dir, 'vercel.json'),
+        JSON.stringify({ crons: [{ path: '/api/bad', schedule: '0 0 30 2 *' }] }),
+      );
+
+      expect(captureCli(['check', dir, '--fail-on', 'error']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'warning']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'info']).code).toBe(1);
+      expect(captureCli(['check', dir, '--fail-on', 'none']).code).toBe(0);
+
+      // Invalid --fail-on value exits 2
+      const invalid = captureCli(['check', dir, '--fail-on', 'bogus']);
+      expect(invalid.code).toBe(2);
+      expect(invalid.stderr).toContain('Unknown --fail-on');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
