@@ -12,6 +12,7 @@ import { kubernetesExtractor } from './kubernetes.js';
 import { netlifyExtractor } from './netlify.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
+import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
 
 export { awsEventBridgeExtractor } from './aws-eventbridge.js';
@@ -23,6 +24,7 @@ export { kubernetesExtractor } from './kubernetes.js';
 export { netlifyExtractor } from './netlify.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
+export { terraformExtractor } from './terraform.js';
 export { vercelExtractor } from './vercel.js';
 
 export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
@@ -36,11 +38,13 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   pgCronExtractor,
   netlifyExtractor,
   awsEventBridgeExtractor,
+  terraformExtractor,
 ];
 
 const IGNORED_DIRS = new Set([
   'node_modules',
   '.git',
+  '.terraform',
   'dist',
   'build',
   'coverage',

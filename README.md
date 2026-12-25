@@ -97,10 +97,13 @@ expectCron('15 6 * * 1-5')
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
 | **AWS EventBridge** | `template.yaml`, `template.yml` | SAM `Schedule` and EventBridge rules use UTC. SAM `ScheduleV2` and Scheduler schedules honor `ScheduleExpressionTimezone`. |
+| **Terraform** | `*.tf` (`google_cloud_scheduler_job`, `aws_cloudwatch_event_rule`) | Google Cloud Scheduler uses 5-field POSIX cron and honors literal `time_zone` (defaults to UTC); CloudWatch rules run in UTC. |
 
 For EventBridge, use literal `cron(...)` values in block-style YAML. For example, `cron(30 2 * * ? *)` becomes `30 2 * * *` for analysis. Numeric weekdays shift from 1–7 to 0–6. The extractor skips restricted years, `rate(...)`, `at(...)`, and computed expressions. The POSIX parser does not support AWS extensions such as `L`, `W`, or `#`.
 
-Want to add Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+For Terraform, the extractor only reads directly assigned quoted schedules and time zones; computed values, templates, heredocs and unknown time zones are skipped. CloudWatch cron expressions are normalized using the same rules as EventBridge. Cron aliases and Google Cloud Scheduler’s alternative groc formats are not supported. The `.terraform` module/provider cache is skipped during directory scanning.
+
+Want to add Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
 ---
 

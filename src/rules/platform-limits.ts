@@ -10,6 +10,7 @@ const FIVE_FIELD_ONLY_PLATFORMS = new Set<Platform>([
   'render',
   'pg-cron',
   'netlify',
+  'terraform',
 ]);
 
 const NO_ALIAS_PLATFORMS = new Set<Platform>([
@@ -17,6 +18,7 @@ const NO_ALIAS_PLATFORMS = new Set<Platform>([
   'vercel',
   'render',
   'pg-cron',
+  'terraform',
 ]);
 
 /**
