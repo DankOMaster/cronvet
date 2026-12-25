@@ -21,7 +21,7 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | Month | GitHub Stars | Forks | npm Monthly Downloads | Dependent Repos | Unique External Contributors (12m) | Open / Closed Issues |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 2026-12 | 0 | 0 | 0 | 0 | 0 | 5 / 0 |
+| 2026-12 | 1 | 2 | 0 | 0 | 1 (`@Mouradd74`, [PR #6](https://github.com/DankOMaster/cronvet/pull/6)) | 4 / 1 |
 
 ---
 
