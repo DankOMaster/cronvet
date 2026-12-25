@@ -4,6 +4,7 @@ import { matchesExcludePattern } from '../config.js';
 import { applyInlineSuppressions } from '../suppression.js';
 import type { CronJobEntry, Extractor } from '../types.js';
 import { awsEventBridgeExtractor } from './aws-eventbridge.js';
+import { celeryBeatExtractor } from './celery-beat.js';
 import { cloudflareExtractor } from './cloudflare.js';
 import { crontabExtractor } from './crontab.js';
 import { githubActionsExtractor } from './github-actions.js';
@@ -17,6 +18,7 @@ import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
 
 export { awsEventBridgeExtractor } from './aws-eventbridge.js';
+export { celeryBeatExtractor } from './celery-beat.js';
 export { cloudflareExtractor } from './cloudflare.js';
 export { crontabExtractor } from './crontab.js';
 export { githubActionsExtractor } from './github-actions.js';
@@ -41,6 +43,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   netlifyExtractor,
   awsEventBridgeExtractor,
   nomadExtractor,
+  celeryBeatExtractor,
   terraformExtractor,
 ];
 

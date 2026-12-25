@@ -53,6 +53,7 @@ export type Platform =
   | 'pg-cron'
   | 'netlify'
   | 'aws-eventbridge'
+  | 'celery-beat'
   | 'nomad'
   | 'terraform'
   | 'generic';
