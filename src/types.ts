@@ -50,6 +50,7 @@ export type Platform =
   | 'gitlab-ci'
   | 'render'
   | 'pg-cron'
+  | 'netlify'
   | 'generic';
 
 export interface CronJobEntry {

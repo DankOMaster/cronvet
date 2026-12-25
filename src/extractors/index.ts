@@ -7,6 +7,7 @@ import { cloudflareExtractor } from './cloudflare.js';
 import { githubActionsExtractor } from './github-actions.js';
 import { gitlabCiExtractor } from './gitlab-ci.js';
 import { kubernetesExtractor } from './kubernetes.js';
+import { netlifyExtractor } from './netlify.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
 import { vercelExtractor } from './vercel.js';
@@ -15,6 +16,7 @@ export { cloudflareExtractor } from './cloudflare.js';
 export { githubActionsExtractor } from './github-actions.js';
 export { gitlabCiExtractor } from './gitlab-ci.js';
 export { kubernetesExtractor } from './kubernetes.js';
+export { netlifyExtractor } from './netlify.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
 export { vercelExtractor } from './vercel.js';
@@ -27,6 +29,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   gitlabCiExtractor,
   renderExtractor,
   pgCronExtractor,
+  netlifyExtractor,
 ];
 
 const IGNORED_DIRS = new Set([

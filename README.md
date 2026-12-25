@@ -2,7 +2,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, and **PostgreSQL / Supabase `pg_cron`**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, and **Netlify Scheduled Functions**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -10,6 +10,8 @@ Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudfla
 - **Daylight Saving Time (DST) skips, fall-back double-runs & UTC-to-local drift** across any IANA timezone (`CV004`)
 - **Platform-specific traps** like 6-field cron, unsupported `@daily` aliases, GitHub Actions' 5-minute minimum interval, and K8s missing `spec.timeZone` (`CV005`)
 - **Midnight "thundering herd" collisions** where multiple jobs fire at the exact same minute (`CV006`)
+- **Duplicate schedules** declared twice in the same file/target (`CV007`)
+- **Uneven `*/N` step intervals** like `*/45` or `*/7` that silently reset at `:00` / `00:00` (`CV008`)
 
 ---
 
@@ -27,10 +29,17 @@ Audit local-time DST drift against your team's timezone:
 npx cronvet check . --tz America/New_York
 ```
 
-Emit native inline GitHub Actions PR annotations:
+Emit native inline GitHub Actions PR annotations or control the CI failure threshold:
 
 ```bash
 npx cronvet check . --format github
+npx cronvet check . --fail-on warning   # error (default), warning, info, or none
+```
+
+Bootstrap a `.cronvetrc.json` config file by scanning your repository:
+
+```bash
+npx cronvet init . --tz America/New_York
 ```
 
 ### 2. Generate an interactive visual timeline & DST HTML report
@@ -78,6 +87,7 @@ expectCron('15 6 * * 1-5')
 | **GitLab CI** | `.gitlab-ci.yml`, `.gitlab/schedules.yml` | Reads `cron:` & optional `cron_timezone:` |
 | **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
+| **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
 
 Want to add AWS EventBridge, Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
@@ -94,6 +104,7 @@ Want to add AWS EventBridge, Terraform, Fly.io, systemd timers, or Celery Beat? 
 | `CV005` | `platform-limits` | `error` / `warning` / `info` | 6-field cron, unsupported `@aliases`, GitHub Actions `< 5m` interval & `:00` advisory, K8s missing `spec.timeZone` |
 | `CV006` | `thundering-herd` | `warning` | Multiple scheduled jobs across the repo colliding at the exact same minute |
 | `CV007` | `duplicate-schedule` | `warning` | Exact duplicate normalized cron schedule declared twice in the same file/target |
+| `CV008` | `uneven-step` | `warning` | Non-divisor `*/N` steps in minute (`60 % N !== 0`) or hour (`24 % N !== 0`) that silently reset at `:00` / `00:00` |
 
 ---
 
@@ -110,7 +121,7 @@ Drop an optional `.cronvetrc.json` (or `cronvet.config.json`) in your repository
 }
 ```
 
-CLI flags (`--tz`, `--year`, `--strict`, `--ignore`) always override config file settings. You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown` or a SARIF 2.1.0 report for GitHub Code Scanning via `npx cronvet check . --format sarif`.
+CLI flags (`--tz`, `--year`, `--strict`, `--fail-on`, `--ignore`) always override config file settings. Run `npx cronvet init` to generate a starter `.cronvetrc.json` (pass `--force` to overwrite an existing file). You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown` or a SARIF 2.1.0 report for GitHub Code Scanning via `npx cronvet check . --format sarif`.
 
 ### Inline Suppressions (`cronvet-ignore`)
 

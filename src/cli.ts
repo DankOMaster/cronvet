@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkProject,
@@ -15,8 +15,13 @@ import {
   isValidTimeZone,
   loadProjectConfig,
   parseCron,
+  scanDirectory,
 } from './index.js';
+import type { CronvetConfig } from './index.js';
 import type { CheckResult, LintDiagnostic } from './types.js';
+
+type FailOnLevel = 'error' | 'warning' | 'info' | 'none';
+const VALID_FAIL_ON = new Set<FailOnLevel>(['error', 'warning', 'info', 'none']);
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json') as { version: string };
@@ -31,7 +36,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | boolean> = {};
 
-  const booleanFlags = new Set(['strict', 'help', 'h', 'version', 'v', 'no-color']);
+  const booleanFlags = new Set(['strict', 'force', 'help', 'h', 'version', 'v', 'no-color']);
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -156,6 +161,7 @@ function getHelpText(): string {
 
 Usage:
   cronvet check [dir] [options]       Scan a repo for cron bugs, DST hazards & collisions
+  cronvet init [dir] [options]        Create a .cronvetrc.json config in a repository
   cronvet report [dir] [options]      Generate an interactive HTML timeline & DST report
   cronvet explain "<expr>" [options]  Explain a cron expression, next runs & DST impact
   cronvet next "<expr>" [options]     Print upcoming execution timestamps
@@ -166,6 +172,12 @@ Options (check):
   --format <fmt>        Output format: pretty (default), json, github, markdown, sarif
   --ignore <ids>        Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)
   --strict              Exit with code 1 on warnings as well as errors
+  --fail-on <level>     Exit code threshold: error (default), warning, info, or none
+
+Options (init):
+  --tz <IANA>           Default IANA timezone for .cronvetrc.json (default: detected or UTC)
+  --strict              Enable strict mode in .cronvetrc.json
+  --force               Overwrite an existing .cronvetrc.json
 
 Options (report):
   --out <file>          Output HTML file path (default: cronvet-report.html)
@@ -229,6 +241,49 @@ export function runCli(
     return 2;
   }
 
+  if (command === 'init') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const configPath = join(targetDir, '.cronvetrc.json');
+
+    if (existsSync(configPath) && !flags.force) {
+      io.stderr(
+        `Error: ${configPath} already exists. Pass --force to overwrite it.`,
+      );
+      return 1;
+    }
+
+    const scan = scanDirectory(targetDir);
+    const explicitTz = scan.jobs.find(
+      (j) =>
+        j.timeZoneSource === 'explicit' &&
+        j.timeZone !== undefined &&
+        isValidTimeZone(j.timeZone),
+    )?.timeZone;
+    const resolvedTz = tzFlag ?? explicitTz ?? 'UTC';
+
+    const config: CronvetConfig = {
+      timeZone: resolvedTz,
+      strict: Boolean(flags.strict),
+      ignoreRules: [],
+      exclude: [],
+    };
+
+    mkdirSync(targetDir, { recursive: true });
+    writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+
+    io.stdout(`Created ${configPath}`);
+    if (scan.jobs.length > 0) {
+      const platforms = [...new Set(scan.jobs.map((j) => j.platform))].sort();
+      io.stdout(
+        `Detected ${scan.jobs.length} schedule(s) across ${scan.filesScanned} file(s) (${platforms.join(', ')}).`,
+      );
+    } else {
+      io.stdout(`No scheduled jobs detected yet in ${targetDir}.`);
+    }
+    io.stdout('Run "cronvet check" to audit your schedules.');
+    return 0;
+  }
+
   if (command === 'check') {
     const targetDir = positionals[0] ?? '.';
     const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
@@ -248,6 +303,21 @@ export function runCli(
       return 2;
     }
     const strict = Boolean(flags.strict) || configStrict;
+
+    let failOn: FailOnLevel;
+    if (flags['fail-on'] !== undefined) {
+      const rawFailOn =
+        typeof flags['fail-on'] === 'string' ? flags['fail-on'].toLowerCase() : '';
+      if (!VALID_FAIL_ON.has(rawFailOn as FailOnLevel)) {
+        io.stderr(
+          `Error: Unknown --fail-on "${String(flags['fail-on'])}". Expected error, warning, info, or none.`,
+        );
+        return 2;
+      }
+      failOn = rawFailOn as FailOnLevel;
+    } else {
+      failOn = strict ? 'warning' : 'error';
+    }
 
     let result: CheckResult;
     try {
@@ -280,8 +350,10 @@ export function runCli(
       return 2;
     }
 
+    if (failOn === 'none') return 0;
     if (result.errorCount > 0) return 1;
-    if (strict && result.warningCount > 0) return 1;
+    if ((failOn === 'warning' || failOn === 'info') && result.warningCount > 0) return 1;
+    if (failOn === 'info' && result.infoCount > 0) return 1;
     return 0;
   }
 

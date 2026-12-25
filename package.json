@@ -1,6 +1,6 @@
 {
   "name": "cronvet",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Cross-platform cron & scheduled-job linter, DST/collision simulator, and test helper for GitHub Actions, Vercel, Cloudflare Workers, and more.",
   "keywords": [
     "cron",
@@ -12,6 +12,7 @@
     "github-actions",
     "vercel",
     "cloudflare-workers",
+    "netlify",
     "cli",
     "devops",
     "testing"

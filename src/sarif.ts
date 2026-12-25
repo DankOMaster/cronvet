@@ -20,7 +20,7 @@ export function formatSarif(
   result: CheckResult,
   options: FormatSarifOptions = {},
 ): string {
-  const version = options.version ?? '0.3.0';
+  const version = options.version ?? '0.4.0';
   const rules = options.rules ?? BUILTIN_RULES;
 
   const ruleDescriptors = rules.map((rule) => ({

@@ -9,6 +9,7 @@ const FIVE_FIELD_ONLY_PLATFORMS = new Set<Platform>([
   'gitlab-ci',
   'render',
   'pg-cron',
+  'netlify',
 ]);
 
 const NO_ALIAS_PLATFORMS = new Set<Platform>([

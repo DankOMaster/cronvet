@@ -1,5 +1,5 @@
 name: 'cronvet'
-description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, and Render — catch DST bugs and collisions in PRs.'
+description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, Render, pg_cron, and Netlify — catch DST bugs and collisions in PRs.'
 author: 'DankOMaster'
 
 branding:
@@ -23,6 +23,10 @@ inputs:
     description: 'Fail the check on warnings as well as errors'
     required: false
     default: 'false'
+  fail-on:
+    description: 'Exit code threshold: error (default), warning, info, or none'
+    required: false
+    default: ''
   ignore:
     description: 'Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)'
     required: false
@@ -58,6 +62,7 @@ runs:
         CRONVET_TZ: ${{ inputs.tz }}
         CRONVET_YEAR: ${{ inputs.year }}
         CRONVET_STRICT: ${{ inputs.strict }}
+        CRONVET_FAIL_ON: ${{ inputs.fail-on }}
         CRONVET_IGNORE: ${{ inputs.ignore }}
         CRONVET_FORMAT: ${{ inputs.format }}
         CRONVET_REPORT_PATH: ${{ inputs.report-path }}
@@ -72,6 +77,9 @@ runs:
         fi
         if [ "$CRONVET_STRICT" = "true" ]; then
           ARGS+=("--strict")
+        fi
+        if [ -n "$CRONVET_FAIL_ON" ]; then
+          ARGS+=("--fail-on" "$CRONVET_FAIL_ON")
         fi
         if [ -n "$CRONVET_IGNORE" ]; then
           ARGS+=("--ignore" "$CRONVET_IGNORE")

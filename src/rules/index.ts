@@ -13,6 +13,7 @@ import { impossibleDateRule } from './impossible-date.js';
 import { invalidSyntaxRule } from './invalid-syntax.js';
 import { platformLimitsRule } from './platform-limits.js';
 import { thunderingHerdRule } from './thundering-herd.js';
+import { unevenStepRule } from './uneven-step.js';
 
 export { domDowOrTrapRule } from './dom-dow-or-trap.js';
 export { dstTransitionRule } from './dst-transition.js';
@@ -21,6 +22,7 @@ export { impossibleDateRule } from './impossible-date.js';
 export { invalidSyntaxRule } from './invalid-syntax.js';
 export { platformLimitsRule } from './platform-limits.js';
 export { thunderingHerdRule } from './thundering-herd.js';
+export { unevenStepRule } from './uneven-step.js';
 
 export const BUILTIN_RULES: readonly LintRule[] = [
   invalidSyntaxRule,
@@ -30,6 +32,7 @@ export const BUILTIN_RULES: readonly LintRule[] = [
   platformLimitsRule,
   thunderingHerdRule,
   duplicateScheduleRule,
+  unevenStepRule,
 ];
 
 export interface RunRulesOptions {
