@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { buildReportData, lintJobs, runRules } from '../src/index.js';
 import {
+  extractFromContent,
   cloudflareExtractor,
   githubActionsExtractor,
   gitlabCiExtractor,
@@ -238,5 +240,95 @@ describe('renderExtractor', () => {
       platform: 'render',
       timeZone: 'UTC',
     });
+  });
+});
+
+describe('AWS EventBridge', () => {
+  it('keeps SAM event settings separate and audits local spring-forward skips', () => {
+    const yaml = [
+      'Resources:',
+      '  Sync:',
+      '    Type: AWS::Serverless::Function',
+      '    Properties:',
+      '      Events:',
+      '        Nightly:',
+      '          Type: ScheduleV2',
+      '          Properties:',
+      '            # ScheduleExpression: cron(0 0 * * ? *)',
+      '            ScheduleExpression: "cron(30 2 * * ? *)" # local',
+      '            ScheduleExpressionTimezone: America/New_York',
+      '        Weekly:',
+      '          Type: Schedule',
+      '          Properties:',
+      "            Schedule: 'cron(0 9 ? * 2-6 *)'",
+    ].join('\r\n');
+
+    const jobs = extractFromContent(yaml, 'infra/template.yaml');
+    expect(jobs).toMatchObject([
+      {
+        platform: 'aws-eventbridge', file: 'infra/template.yaml', line: 10,
+        jobName: 'Nightly', expression: '30 2 * * *',
+        timeZone: 'America/New_York', timeZoneSource: 'explicit',
+      },
+      {
+        jobName: 'Weekly', line: 15, expression: '0 9 * * 1-5',
+        timeZone: 'UTC', timeZoneSource: 'platform-default',
+      },
+    ]);
+    expect(runRules(jobs, { year: 2026 })).toContainEqual(
+      expect.objectContaining({ ruleId: 'CV004', line: 10, message: expect.stringContaining('skip') }),
+    );
+  });
+
+  it('handles CloudFormation resources in either key order and avoids false double runs', () => {
+    const yaml = [
+      'Resources:',
+      '  Local:',
+      '    Properties:',
+      '      ScheduleExpressionTimezone: "America/New_York"',
+      '      ScheduleExpression: cron(30 1 * * ? *)',
+      '    Type: AWS::Scheduler::Schedule',
+      '  Classic:',
+      '    Type: AWS::Events::Rule',
+      '    Properties:',
+      '      ScheduleExpression: cron(15 6 ? * MON-FRI *)',
+    ].join('\n');
+    const jobs = extractFromContent(yaml, 'template.yml');
+    expect(jobs).toMatchObject([
+      { jobName: 'Local', timeZone: 'America/New_York', expression: '30 1 * * *' },
+      { jobName: 'Classic', timeZone: 'UTC', expression: '15 6 * * MON-FRI' },
+    ]);
+    expect(runRules(jobs, { year: 2026 })).toEqual([]);
+    const options = { year: 2026, timeZone: 'America/New_York' };
+    const report = buildReportData(lintJobs(jobs, options), options);
+    expect(report.dstHazardCount).toBe(0);
+    expect(extractFromContent(yaml, 'other.yaml')).toEqual([]);
+  });
+
+  it('ignores unrelated properties, non-cron schedules and year restrictions', () => {
+    const yaml = [
+      'Resources:',
+      '  Other:',
+      '    Type: Custom::Example',
+      '    Properties:',
+      '      ScheduleExpression: cron(0 9 * * ? *)',
+      '  Timer:',
+      '    Type: AWS::Scheduler::Schedule',
+      '    Properties:',
+      '      ScheduleExpression: rate(10 minutes)',
+      '      Target:',
+      '        ScheduleExpression: cron(0 9 * * ? *)',
+      '  Dynamic:',
+      '    Type: AWS::Scheduler::Schedule',
+      '    Properties:',
+      '      ScheduleExpression: cron(0 9 * * ? *)',
+      '      ScheduleExpressionTimezone:',
+      '        Ref: Zone',
+      '  Annual:',
+      '    Type: AWS::Events::Rule',
+      '    Properties:',
+      '      ScheduleExpression: cron(0 9 1 JAN ? 2027)',
+    ].join('\n');
+    expect(extractFromContent(yaml, 'template.yaml')).toEqual([]);
   });
 });

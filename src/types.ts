@@ -49,6 +49,7 @@ export type Platform =
   | 'kubernetes'
   | 'gitlab-ci'
   | 'render'
+  | 'aws-eventbridge'
   | 'generic';
 
 export interface CronJobEntry {

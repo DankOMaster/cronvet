@@ -3,6 +3,7 @@ import type {
   DstIssue,
   DstTransition,
   ParsedCron,
+  Platform,
   ZonedDateParts,
 } from './types.js';
 
@@ -206,6 +207,19 @@ export function findDstTransitions(timeZone: string, year: number): DstTransitio
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
+}
+
+export function findJobDstIssues(
+  cron: ParsedCron,
+  timeZone: string,
+  year: number,
+  platform: Platform,
+): DstIssue[] {
+  const issues = findDstIssues(cron, timeZone, year);
+  // EventBridge Scheduler invokes a repeated local time only once.
+  return platform === 'aws-eventbridge'
+    ? issues.filter((issue) => issue.kind !== 'fall-back-double')
+    : issues;
 }
 
 /**
