@@ -5,6 +5,7 @@ import { applyInlineSuppressions } from '../suppression.js';
 import type { CronJobEntry, Extractor } from '../types.js';
 import { awsEventBridgeExtractor } from './aws-eventbridge.js';
 import { cloudflareExtractor } from './cloudflare.js';
+import { crontabExtractor } from './crontab.js';
 import { githubActionsExtractor } from './github-actions.js';
 import { gitlabCiExtractor } from './gitlab-ci.js';
 import { kubernetesExtractor } from './kubernetes.js';
@@ -15,6 +16,7 @@ import { vercelExtractor } from './vercel.js';
 
 export { awsEventBridgeExtractor } from './aws-eventbridge.js';
 export { cloudflareExtractor } from './cloudflare.js';
+export { crontabExtractor } from './crontab.js';
 export { githubActionsExtractor } from './github-actions.js';
 export { gitlabCiExtractor } from './gitlab-ci.js';
 export { kubernetesExtractor } from './kubernetes.js';
@@ -27,6 +29,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   githubActionsExtractor,
   vercelExtractor,
   cloudflareExtractor,
+  crontabExtractor,
   kubernetesExtractor,
   gitlabCiExtractor,
   renderExtractor,

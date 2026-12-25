@@ -46,6 +46,7 @@ export type Platform =
   | 'github-actions'
   | 'vercel'
   | 'cloudflare-workers'
+  | 'crontab'
   | 'kubernetes'
   | 'gitlab-ci'
   | 'render'
