@@ -1,8 +1,11 @@
 import { resolve } from 'node:path';
+import { loadProjectConfig } from './config.js';
 import { scanDirectory } from './extractors/index.js';
 import { runRules } from './rules/index.js';
 import type { CheckOptions, CheckResult, CronJobEntry } from './types.js';
 
+export { CONFIG_FILENAMES, loadProjectConfig, matchesExcludePattern } from './config.js';
+export type { CronvetConfig } from './config.js';
 export { BUILTIN_EXTRACTORS, extractFromContent, scanDirectory } from './extractors/index.js';
 export { CRON_ALIASES, explainCron, matchesDateParts, parseCron } from './parser.js';
 export { buildReportData, generateHtmlReport } from './report.js';
@@ -31,11 +34,27 @@ export function checkProject(
   options: CheckOptions = {},
 ): CheckResult {
   const absRoot = resolve(rootDir);
-  const { filesScanned, jobs } = scanDirectory(absRoot, options.extractors);
+  const { config } = loadProjectConfig(absRoot);
+  const effectiveTimeZone = options.timeZone ?? config.timeZone;
+  const effectiveYear = options.year ?? config.year;
+  const effectiveIgnoreRules = [
+    ...(config.ignoreRules ?? []),
+    ...(options.ignoreRules ?? []),
+  ];
+  const effectiveExclude = [
+    ...(config.exclude ?? []),
+    ...(options.exclude ?? []),
+  ];
+
+  const { filesScanned, jobs } = scanDirectory(
+    absRoot,
+    options.extractors,
+    effectiveExclude,
+  );
   const diagnostics = runRules(jobs, {
-    timeZone: options.timeZone,
-    year: options.year,
-    ignoreRules: options.ignoreRules,
+    timeZone: effectiveTimeZone,
+    year: effectiveYear,
+    ignoreRules: effectiveIgnoreRules,
     extraRules: options.rules,
   });
 

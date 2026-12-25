@@ -91,6 +91,14 @@ describe('cronvet lint rules (CV001–CV006)', () => {
     expect(res.diagnostics.some((d) => d.ruleId === 'CV006' && d.severity === 'warning')).toBe(true);
   });
 
+  it('CV007 detects exact duplicate schedules in the same file/target', () => {
+    const res = lintJobs([
+      makeJob({ expression: '0 0 * * *', file: '.github/workflows/sync.yml', line: 4, jobName: 'Sync' }),
+      makeJob({ expression: '@daily', file: '.github/workflows/sync.yml', line: 5, jobName: 'Sync' }),
+    ]);
+    expect(res.diagnostics.some((d) => d.ruleId === 'CV007' && d.severity === 'warning')).toBe(true);
+  });
+
   it('respects ignoreRules', () => {
     const res = lintJobs(
       [

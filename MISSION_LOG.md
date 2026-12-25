@@ -10,8 +10,8 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | Version | Date | Highlights | Tests Passing |
 | :--- | :--- | :--- | :---: |
-| `v0.1.0` | 2026-12-24 | Phase 1 MVP: zero-dep cron parser, IANA DST transition simulator, GitHub Actions/Vercel/Cloudflare extractors, 6 core lint rules (`CV001`–`CV006`), CLI (`check`, `explain`, `next`), `expectCron` test helper | 28 / 28 |
-| `v0.2.0` | 2026-12-24 | Phase 2 shipped to GitHub (`DankOMaster/cronvet`): 6 platform extractors, reusable GitHub Action (`action.yml`), Impeccable-styled interactive HTML timeline & DST report (`cronvet report`), CI passing on Node 20/22/24 | 34 / 34 |
+| `v0.1.0` | 2026-12-24 | Initial GitHub Release (`v0.1.0` / `v0`): zero-dep cron parser, IANA DST transition simulator, 6 platform extractors, 6 lint rules (`CV001`–`CV006`), reusable GitHub Action, Impeccable HTML report, `expectCron` test helper | 34 / 34 |
+| `v0.2.0` | 2026-12-24 | Added `.cronvetrc.json` / `cronvet.config.json` config + exclude globs, `CV007` (`duplicate-schedule`) rule, `--format markdown`, and automatic `$GITHUB_STEP_SUMMARY` in `action.yml` | 37 / 37 |
 
 ---
 

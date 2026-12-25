@@ -58,6 +58,11 @@ describe('cronvet CLI', () => {
       expect(github.code).toBe(1);
       expect(github.stdout).toContain('::error file=.github/workflows/sync.yml,line=4::[CV002]');
 
+      const md = captureCli(['check', dir, '--format', 'markdown']);
+      expect(md.code).toBe(1);
+      expect(md.stdout).toContain('## cronvet Schedule Audit');
+      expect(md.stdout).toContain('| **ERROR** | `CV002` |');
+
       const json = captureCli(['check', dir, '--format', 'json']);
       expect(json.code).toBe(1);
       const parsed = JSON.parse(json.stdout) as { errorCount: number; warningCount: number };

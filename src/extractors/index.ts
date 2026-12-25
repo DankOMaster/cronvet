@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { matchesExcludePattern } from '../config.js';
 import type { CronJobEntry, Extractor } from '../types.js';
 import { cloudflareExtractor } from './cloudflare.js';
 import { githubActionsExtractor } from './github-actions.js';
@@ -68,10 +69,14 @@ export function extractFromContent(
 export function scanDirectory(
   rootDir: string,
   extraExtractors: readonly Extractor[] = [],
+  excludePatterns: readonly string[] = [],
 ): ScanResult {
   const extractors = [...BUILTIN_EXTRACTORS, ...extraExtractors];
   const jobs: CronJobEntry[] = [];
   let filesScanned = 0;
+
+  const isExcluded = (relPath: string): boolean =>
+    excludePatterns.some((pattern) => matchesExcludePattern(relPath, pattern));
 
   const walk = (dir: string): void => {
     let entries;
@@ -83,16 +88,17 @@ export function scanDirectory(
 
     for (const entry of entries) {
       const fullPath = join(dir, entry.name);
+      const relPath = relative(rootDir, fullPath).replace(/\\/g, '/');
 
       if (entry.isDirectory()) {
-        if (IGNORED_DIRS.has(entry.name)) continue;
+        if (IGNORED_DIRS.has(entry.name) || isExcluded(relPath)) continue;
         walk(fullPath);
         continue;
       }
 
       if (!entry.isFile()) continue;
+      if (isExcluded(relPath)) continue;
 
-      const relPath = relative(rootDir, fullPath).replace(/\\/g, '/');
       const matching = extractors.filter((ext) => ext.matches(relPath));
       if (matching.length === 0) continue;
 

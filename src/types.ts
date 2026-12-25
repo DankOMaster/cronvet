@@ -149,6 +149,8 @@ export interface CheckOptions {
   year?: number;
   /** Rule IDs to disable (e.g. ["CV006"]). */
   ignoreRules?: string[];
+  /** Path prefixes or glob patterns to exclude from scanning. */
+  exclude?: string[];
   /** Custom extractors to append to the built-in registry. */
   extractors?: Extractor[];
   /** Custom rules to append to the built-in registry. */

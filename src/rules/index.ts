@@ -8,6 +8,7 @@ import type {
 } from '../types.js';
 import { domDowOrTrapRule } from './dom-dow-or-trap.js';
 import { dstTransitionRule } from './dst-transition.js';
+import { duplicateScheduleRule } from './duplicate-schedule.js';
 import { impossibleDateRule } from './impossible-date.js';
 import { invalidSyntaxRule } from './invalid-syntax.js';
 import { platformLimitsRule } from './platform-limits.js';
@@ -15,6 +16,7 @@ import { thunderingHerdRule } from './thundering-herd.js';
 
 export { domDowOrTrapRule } from './dom-dow-or-trap.js';
 export { dstTransitionRule } from './dst-transition.js';
+export { duplicateScheduleRule } from './duplicate-schedule.js';
 export { impossibleDateRule } from './impossible-date.js';
 export { invalidSyntaxRule } from './invalid-syntax.js';
 export { platformLimitsRule } from './platform-limits.js';
@@ -27,6 +29,7 @@ export const BUILTIN_RULES: readonly LintRule[] = [
   dstTransitionRule,
   platformLimitsRule,
   thunderingHerdRule,
+  duplicateScheduleRule,
 ];
 
 export interface RunRulesOptions {

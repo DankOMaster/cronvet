@@ -80,4 +80,18 @@ runs:
           npx -y cronvet "${REPORT_ARGS[@]}"
         fi
 
+        if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+          SUMMARY_ARGS=("check" "$CRONVET_PATH" "--format" "markdown")
+          if [ -n "$CRONVET_TZ" ]; then
+            SUMMARY_ARGS+=("--tz" "$CRONVET_TZ")
+          fi
+          if [ -n "$CRONVET_YEAR" ]; then
+            SUMMARY_ARGS+=("--year" "$CRONVET_YEAR")
+          fi
+          if [ -n "$CRONVET_IGNORE" ]; then
+            SUMMARY_ARGS+=("--ignore" "$CRONVET_IGNORE")
+          fi
+          npx -y cronvet "${SUMMARY_ARGS[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+        fi
+
         npx -y cronvet "${ARGS[@]}"

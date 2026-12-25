@@ -92,6 +92,24 @@ Want to add AWS EventBridge, Terraform, Fly.io, Supabase `pg_cron`, systemd time
 | `CV004` | `dst-transition` | `warning` / `info` | Exact DST spring-forward skips, fall-back double-runs, and UTC-to-local wall-clock drift |
 | `CV005` | `platform-limits` | `error` / `warning` / `info` | 6-field cron, unsupported `@aliases`, GitHub Actions `< 5m` interval & `:00` advisory, K8s missing `spec.timeZone` |
 | `CV006` | `thundering-herd` | `warning` | Multiple scheduled jobs across the repo colliding at the exact same minute |
+| `CV007` | `duplicate-schedule` | `warning` | Exact duplicate normalized cron schedule declared twice in the same file/target |
+
+---
+
+## Configuration File (`.cronvetrc.json`)
+
+Drop an optional `.cronvetrc.json` (or `cronvet.config.json`) in your repository root so every developer and CI run shares defaults:
+
+```json
+{
+  "timeZone": "America/New_York",
+  "strict": false,
+  "ignoreRules": ["CV005"],
+  "exclude": ["examples/**", "fixtures/**"]
+}
+```
+
+CLI flags (`--tz`, `--year`, `--strict`, `--ignore`) always override config file settings. You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown`.
 
 ---
 

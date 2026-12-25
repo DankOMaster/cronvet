@@ -12,6 +12,7 @@ import {
   generateHtmlReport,
   getNextRuns,
   isValidTimeZone,
+  loadProjectConfig,
   parseCron,
 } from './index.js';
 import type { CheckResult, LintDiagnostic } from './types.js';
@@ -74,6 +75,40 @@ export function formatGitHubActions(diagnostics: LintDiagnostic[]): string {
     .join('\n');
 }
 
+function escapeMarkdownCell(text: string): string {
+  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+export function formatMarkdown(result: CheckResult): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Schedule Audit');
+  lines.push('');
+  lines.push(
+    `- **Files scanned:** ${result.filesScanned} · **Schedules:** ${result.jobs.length} · **Errors:** ${result.errorCount} · **Warnings:** ${result.warningCount} · **Info:** ${result.infoCount}`,
+  );
+  lines.push('');
+
+  if (result.diagnostics.length === 0) {
+    lines.push('No cron issues found.');
+    return lines.join('\n');
+  }
+
+  lines.push('| Severity | Rule | Location | Expression | Message |');
+  lines.push('| :--- | :--- | :--- | :--- | :--- |');
+
+  for (const d of result.diagnostics) {
+    const sev = d.severity.toUpperCase();
+    const loc = `\`${escapeMarkdownCell(`${d.file}:${d.line}`)}\``;
+    const expr = `\`${escapeMarkdownCell(d.expression)}\``;
+    const msg = d.hint
+      ? `${escapeMarkdownCell(d.message)} *(Hint: ${escapeMarkdownCell(d.hint)})*`
+      : escapeMarkdownCell(d.message);
+    lines.push(`| **${sev}** | \`${d.ruleId}\` | ${loc} | ${expr} | ${msg} |`);
+  }
+
+  return lines.join('\n');
+}
+
 export function formatPretty(result: CheckResult, useColor: boolean): string {
   const c = (code: string, text: string): string =>
     useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
@@ -127,7 +162,7 @@ Usage:
 Options (check):
   --tz <IANA>           Audit DST impact against a timezone (e.g. America/New_York)
   --year <YYYY>         Year to simulate DST transitions (default: current UTC year)
-  --format <fmt>        Output format: pretty (default), json, github
+  --format <fmt>        Output format: pretty (default), json, github, markdown
   --ignore <ids>        Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)
   --strict              Exit with code 1 on warnings as well as errors
 
@@ -196,7 +231,6 @@ export function runCli(
   if (command === 'check') {
     const targetDir = positionals[0] ?? '.';
     const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
-    const strict = Boolean(flags.strict);
     const ignoreRules =
       typeof flags.ignore === 'string'
         ? flags.ignore
@@ -205,22 +239,39 @@ export function runCli(
             .filter(Boolean)
         : [];
 
-    const result = checkProject(targetDir, {
-      timeZone: tzFlag,
-      year: yearFlag,
-      ignoreRules,
-    });
+    let configStrict = false;
+    try {
+      configStrict = Boolean(loadProjectConfig(resolve(targetDir)).config.strict);
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+    const strict = Boolean(flags.strict) || configStrict;
+
+    let result: CheckResult;
+    try {
+      result = checkProject(targetDir, {
+        timeZone: tzFlag,
+        year: typeof flags.year === 'string' ? yearFlag : undefined,
+        ignoreRules,
+      });
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
 
     if (format === 'json') {
       io.stdout(JSON.stringify(result, null, 2));
     } else if (format === 'github') {
       const output = formatGitHubActions(result.diagnostics);
       if (output) io.stdout(output);
+    } else if (format === 'markdown') {
+      io.stdout(formatMarkdown(result));
     } else if (format === 'pretty') {
       const useColor = Boolean(io.isTty) && !flags['no-color'];
       io.stdout(formatPretty(result, useColor));
     } else {
-      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or github.`);
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, github, or markdown.`);
       return 2;
     }
 
