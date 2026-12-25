@@ -2,7 +2,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, and **AWS EventBridge**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, and **AWS EventBridge**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -85,6 +85,7 @@ expectCron('15 6 * * 1-5')
 | **Cloudflare Workers** | `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` | Strict UTC, 5-field POSIX |
 | **Kubernetes `CronJob`** | `**/*.yml`, `**/*.yaml` (`kind: CronJob`) | Reads explicit `spec.timeZone` (flags DST skips/double-runs!) |
 | **GitLab CI** | `.gitlab-ci.yml`, `.gitlab/schedules.yml` | Reads `cron:` & optional `cron_timezone:` |
+| **Unix crontab** | `crontab`, `*.cron`, `cron.d/*` | 5-field schedules and aliases such as `@daily`. `CRON_TZ` and `TZ` apply to subsequent jobs. |
 | **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |

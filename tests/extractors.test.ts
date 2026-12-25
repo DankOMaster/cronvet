@@ -332,3 +332,68 @@ describe('AWS EventBridge', () => {
     expect(extractFromContent(yaml, 'template.yaml')).toEqual([]);
   });
 });
+
+describe('crontab extraction', () => {
+  it('tracks timezone changes, line numbers and DST risk without exposing commands', () => {
+    const source = [
+      '# backups',
+      'SHELL=/bin/sh',
+      'PATH=/bin:/usr/bin',
+      'MAILTO="local user with a long display name"',
+      '',
+      '  CRON_TZ = "America/New_York"',
+      '30  2\t* * * /bin/backup --quiet',
+      "TZ='UTC'",
+      '@daily /bin/cleanup',
+      'TZ=',
+      '*/10 * * * MON-FRI /bin/check',
+    ].join('\r\n');
+    const jobs = extractFromContent(source, 'ops/crontab');
+    expect(jobs).toHaveLength(3);
+    expect(jobs[0]).toMatchObject({
+      expression: '30 2 * * *', file: 'ops/crontab', platform: 'crontab', line: 7,
+      timeZone: 'America/New_York', timeZoneSource: 'explicit',
+    });
+    expect(jobs[1]).toMatchObject({
+      expression: '@daily', line: 9, timeZone: 'UTC', timeZoneSource: 'explicit',
+    });
+    expect(jobs[2]).toMatchObject({
+      expression: '*/10 * * * MON-FRI', line: 11, timeZoneSource: 'inferred',
+    });
+    expect(jobs[2].timeZone).toBeUndefined();
+    expect(JSON.stringify(jobs)).not.toContain('/bin/');
+    expect(runRules(jobs, { year: 2026 })).toContainEqual(
+      expect.objectContaining({ ruleId: 'CV004', line: 7, message: expect.stringContaining('skip') }),
+    );
+  });
+
+  it.each(['crontab', 'backup.cron', 'cron.d/backup', 'etc\\cron.d\\backup'])(
+    'reads aliases in %s and skips incomplete lines and @reboot',
+    (file) => {
+      const aliases = ['@hourly', '@daily', '@weekly', '@monthly', '@yearly'];
+      const source = [
+        ...aliases.map(alias => alias + ' root /bin/task'),
+        '0 1 * * * root /bin/run',
+        '@reboot /bin/start',
+        '# @hourly root /bin/task',
+        '@daily',
+        '0 0 * * *',
+      ].join('\n');
+      expect(extractFromContent(source, file).map(job => job.expression))
+        .toEqual([...aliases, '0 1 * * *']);
+    },
+  );
+
+  it('falls back to the inferred zone when TZ is unsupported', () => {
+    const jobs = extractFromContent('TZ=UTC\nTZ=invalid\n30 2 * * * /example', 'crontab');
+    expect(() => runRules(jobs, { year: 2026 })).not.toThrow();
+    expect(jobs[0]).toMatchObject({ timeZoneSource: 'inferred', line: 3 });
+    expect(jobs[0].timeZone).toBeUndefined();
+  });
+
+  it('does not scan neighboring files as crontabs', () => {
+    for (const file of ['crontab.bak', 'notcron.d/task', 'cron.d/sub/task', 'other.txt']) {
+      expect(extractFromContent('30 2 * * * backup', file)).toEqual([]);
+    }
+  });
+});
