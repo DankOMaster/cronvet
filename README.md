@@ -20,32 +20,32 @@ Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudfla
 ### 1. Scan your repository
 
 ```bash
-npx cronvet check .
+npx @dankomaster/cronvet check .
 ```
 
 Audit local-time DST drift against your team's timezone:
 
 ```bash
-npx cronvet check . --tz America/New_York
+npx @dankomaster/cronvet check . --tz America/New_York
 ```
 
 Emit native inline GitHub Actions PR annotations or control the CI failure threshold:
 
 ```bash
-npx cronvet check . --format github
-npx cronvet check . --fail-on warning   # error (default), warning, info, or none
+npx @dankomaster/cronvet check . --format github
+npx @dankomaster/cronvet check . --fail-on warning   # error (default), warning, info, or none
 ```
 
 Bootstrap a `.cronvetrc.json` config file by scanning your repository:
 
 ```bash
-npx cronvet init . --tz America/New_York
+npx @dankomaster/cronvet init . --tz America/New_York
 ```
 
 ### 2. Generate an interactive visual timeline & DST HTML report
 
 ```bash
-npx cronvet report . --tz America/New_York --out cronvet-report.html
+npx @dankomaster/cronvet report . --tz America/New_York --out cronvet-report.html
 ```
 
 Produces a self-contained, offline HTML dashboard with a 24-hour firing timeline, thundering-herd collision density bars, platform filters, DST transition windows, and diagnostics ledger (light & dark themes).
@@ -53,18 +53,18 @@ Produces a self-contained, offline HTML dashboard with a 24-hour firing timeline
 ### 3. Explain any cron expression & preview upcoming runs
 
 ```bash
-npx cronvet explain "30 2 * * *" --tz America/New_York --year 2026
-npx cronvet next "0 9 * * 1-5" --tz Europe/London --count 5
+npx @dankomaster/cronvet explain "30 2 * * *" --tz America/New_York --year 2026
+npx @dankomaster/cronvet next "0 9 * * 1-5" --tz Europe/London --count 5
 ```
 
 ### 4. Assert cron invariants in Vitest / Jest / `node:test`
 
 ```bash
-npm install --save-dev cronvet
+npm install --save-dev @dankomaster/cronvet
 ```
 
 ```ts
-import { expectCron } from 'cronvet';
+import { expectCron } from '@dankomaster/cronvet';
 
 expectCron('15 6 * * 1-5')
   .toBeValid()
@@ -124,7 +124,7 @@ Drop an optional `.cronvetrc.json` (or `cronvet.config.json`) in your repository
 }
 ```
 
-CLI flags (`--tz`, `--year`, `--strict`, `--fail-on`, `--ignore`) always override config file settings. Run `npx cronvet init` to generate a starter `.cronvetrc.json` (pass `--force` to overwrite an existing file). You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown` or a SARIF 2.1.0 report for GitHub Code Scanning via `npx cronvet check . --format sarif`.
+CLI flags (`--tz`, `--year`, `--strict`, `--fail-on`, `--ignore`) always override config file settings. Run `npx @dankomaster/cronvet init` to generate a starter `.cronvetrc.json` (pass `--force` to overwrite an existing file). You can also render a GitHub Job Summary Markdown table via `npx @dankomaster/cronvet check . --format markdown` or a SARIF 2.1.0 report for GitHub Code Scanning via `npx @dankomaster/cronvet check . --format sarif`.
 
 ### Inline Suppressions (`cronvet-ignore`)
 

@@ -57,7 +57,7 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 
 | # | Date | Repository | PR Link | Category (Bug / Test / Docs / Feature) | Status | Maintainer Feedback & Takeaways |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | Open | Verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
+| 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | **Merged** | Merged 2026-12-25; verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
 | 2 | 2026-12-24 | `nazarli-shabnam/devkit` | [PR #190](https://github.com/nazarli-shabnam/devkit/pull/190) (Closes #160) | Bug + Tests | Open | Verified `npm run lint` (0 errors), `npm test` (45/45 suites, 466/466 tests), `require('.')` exits 0, 0 `.map` files in tarball; addressed CodeRabbit review (`sourceRoot` + `fs.existsSync` check) |
 | 3 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #286](https://github.com/valtoryn/warehouse-robotics/pull/286) (Follow-up to #263) | Tests | **Merged** | Merged by `@bhogesararam23`, who verified tests caught broken `quantity`/`priority`/`limit` checks and suggested #262 or #264 next |
 | 4 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #289](https://github.com/valtoryn/warehouse-robotics/pull/289) (Fixes #262) | Bug + Tests | **Merged** | Approved & merged by `@bhogesararam23` with all 5 CI checks green; praised claiming #262 first, strict non-string `sku` handling, and reporting Windows-only test findings |
@@ -66,4 +66,4 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 | 7 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #290](https://github.com/valtoryn/warehouse-robotics/pull/290) (Fixes #264) | Bug + Tests | Open | Claimed #264 first; added module-level `_finite_number` validation in `coordinator_charging.py` (preserving 65-method invariant), enforced `[0.0, 1.0]` battery & non-negative distance (`67 / 67` tests, `ruff`, `mypy --platform linux`, `check_docs` pass) |
 | 8 | 2026-12-24 | `sruja-ai/sruja` | [PR #728](https://github.com/sruja-ai/sruja/pull/728) (Fixes #702) | Bug + Tests | Open | Claimed #702 first; gated empty-diagram freshness & `missing-owner` checks in `src/io/maintenance.ts` while keeping expiring links & drawn sibling diagrams (`29 / 29` targeted tests, `oxlint`, `tsc -b`, `vite build` pass) |
 
-**Running Total (12-month rolling window):** `2 / 100` merged external PRs (`6` open across `6` distinct TypeScript & Python repos).
+**Running Total (12-month rolling window):** `3 / 100` merged external PRs (`5` open across `5` distinct TypeScript & Python repos).

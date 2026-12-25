@@ -93,7 +93,7 @@ runs:
           if [ -n "$CRONVET_YEAR" ]; then
             REPORT_ARGS+=("--year" "$CRONVET_YEAR")
           fi
-          npx -y cronvet "${REPORT_ARGS[@]}"
+          npx -y @dankomaster/cronvet "${REPORT_ARGS[@]}"
         fi
 
         if [ -n "$CRONVET_SARIF_FILE" ]; then
@@ -108,7 +108,7 @@ runs:
             SARIF_ARGS+=("--ignore" "$CRONVET_IGNORE")
           fi
           mkdir -p "$(dirname "$CRONVET_SARIF_FILE")"
-          npx -y cronvet "${SARIF_ARGS[@]}" > "$CRONVET_SARIF_FILE" || true
+          npx -y @dankomaster/cronvet "${SARIF_ARGS[@]}" > "$CRONVET_SARIF_FILE" || true
         fi
 
         if [ -n "$GITHUB_STEP_SUMMARY" ]; then
@@ -122,7 +122,7 @@ runs:
           if [ -n "$CRONVET_IGNORE" ]; then
             SUMMARY_ARGS+=("--ignore" "$CRONVET_IGNORE")
           fi
-          npx -y cronvet "${SUMMARY_ARGS[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+          npx -y @dankomaster/cronvet "${SUMMARY_ARGS[@]}" >> "$GITHUB_STEP_SUMMARY" || true
         fi
 
-        npx -y cronvet "${ARGS[@]}"
+        npx -y @dankomaster/cronvet "${ARGS[@]}"
