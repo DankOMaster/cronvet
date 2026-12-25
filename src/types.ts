@@ -51,6 +51,7 @@ export type Platform =
   | 'render'
   | 'pg-cron'
   | 'netlify'
+  | 'aws-eventbridge'
   | 'generic';
 
 export interface CronJobEntry {

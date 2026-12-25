@@ -1,4 +1,4 @@
-import { findDstIssues, findDstTransitions, getZonedParts } from '../simulator.js';
+import { findJobDstIssues, findDstTransitions, getZonedParts } from '../simulator.js';
 import type { LintContext, LintDiagnostic, LintRule, Platform } from '../types.js';
 
 const UTC_ONLY_PLATFORMS = new Set<Platform>([
@@ -7,6 +7,7 @@ const UTC_ONLY_PLATFORMS = new Set<Platform>([
   'cloudflare-workers',
   'render',
   'netlify',
+  'aws-eventbridge',
 ]);
 
 function pad2(n: number): string {
@@ -83,7 +84,7 @@ export const dstTransitionRule: LintRule = {
       }
 
       // Case B: Schedule executes in a DST-observing IANA timezone -> check exact skipped/doubled runs.
-      const issues = findDstIssues(cron, auditTz, context.year);
+      const issues = findJobDstIssues(cron, auditTz, context.year, job.platform);
       if (issues.length === 0) continue;
 
       const skips = issues.filter((i) => i.kind === 'spring-forward-skip');

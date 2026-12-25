@@ -2,7 +2,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, and **Netlify Scheduled Functions**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, and **AWS EventBridge**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -88,8 +88,11 @@ expectCron('15 6 * * 1-5')
 | **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
+| **AWS EventBridge** | `template.yaml`, `template.yml` | SAM `Schedule` and EventBridge rules use UTC. SAM `ScheduleV2` and Scheduler schedules honor `ScheduleExpressionTimezone`. |
 
-Want to add AWS EventBridge, Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+For EventBridge, use literal `cron(...)` values in block-style YAML. For example, `cron(30 2 * * ? *)` becomes `30 2 * * *` for analysis. Numeric weekdays shift from 1–7 to 0–6. The extractor skips restricted years, `rate(...)`, `at(...)`, and computed expressions. The POSIX parser does not support AWS extensions such as `L`, `W`, or `#`.
+
+Want to add Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
 ---
 

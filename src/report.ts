@@ -1,6 +1,6 @@
 import { explainCron, parseCron } from './parser.js';
 import {
-  findDstIssues,
+  findJobDstIssues,
   findDstTransitions,
   formatZonedDate,
   getNextRuns,
@@ -118,7 +118,9 @@ export function buildReportData(
   const jobs: ReportJobRow[] = result.jobs.map((job: CronJobEntry, idx: number) => {
     const parsed = parseCron(job.expression);
     const effectiveTz =
-      job.timeZoneSource === 'explicit' && job.timeZone ? job.timeZone : auditTimeZone;
+      (job.timeZoneSource === 'explicit' || job.platform === 'aws-eventbridge') && job.timeZone
+        ? job.timeZone
+        : auditTimeZone;
 
     if (effectiveTz.toUpperCase() !== 'UTC' && effectiveTz.toUpperCase() !== 'ETC/UTC') {
       dstZones.add(effectiveTz);
@@ -167,7 +169,7 @@ export function buildReportData(
       }
 
       if (effectiveTz.toUpperCase() !== 'UTC' && effectiveTz.toUpperCase() !== 'ETC/UTC') {
-        dstIssues = findDstIssues(parsed.cron, effectiveTz, year);
+        dstIssues = findJobDstIssues(parsed.cron, effectiveTz, year, job.platform);
         dstHazardCount += dstIssues.length;
       }
     }
