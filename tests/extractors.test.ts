@@ -6,6 +6,7 @@ import {
   githubActionsExtractor,
   gitlabCiExtractor,
   kubernetesExtractor,
+  nomadExtractor,
   renderExtractor,
   vercelExtractor,
 } from '../src/extractors/index.js';
@@ -395,5 +396,190 @@ describe('crontab extraction', () => {
     for (const file of ['crontab.bak', 'notcron.d/task', 'cron.d/sub/task', 'other.txt']) {
       expect(extractFromContent('30 2 * * * backup', file)).toEqual([]);
     }
+  });
+});
+
+describe('nomadExtractor', () => {
+  it('matches only Nomad jobspec filenames and extracts a literal cron with explicit timezone', () => {
+    expect(nomadExtractor.matches('infra/nightly.nomad')).toBe(true);
+    expect(nomadExtractor.matches('infra/nightly.nomad.hcl')).toBe(true);
+    expect(nomadExtractor.matches('infra/nightly.hcl')).toBe(false);
+    expect(nomadExtractor.matches('infra/nightly.nomad.bak')).toBe(false);
+    const hcl = [
+      'job "nightly-cleanup" {',
+      '  type = "batch"',
+      '  periodic {',
+      '    cron = "30 2 * * *"',
+      '    time_zone = "America/New_York"',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(extractFromContent(hcl, 'infra/nightly.nomad')).toEqual([{
+      expression: '30 2 * * *', line: 4, jobName: 'nightly-cleanup',
+      platform: 'nomad', file: 'infra/nightly.nomad',
+      timeZone: 'America/New_York', timeZoneSource: 'explicit',
+    }]);
+    const diags = runRules(extractFromContent(hcl, 'infra/nightly.nomad'), { year: 2026 });
+    expect(diags).toContainEqual(expect.objectContaining({
+      ruleId: 'CV004', severity: 'warning', line: 4, message: expect.stringContaining('spring-forward skip'),
+    }));
+  });
+
+  it('extracts each multiline or inline crons entry with its own line and defaults to UTC', () => {
+    const hcl = [
+      'job "multi" {',
+      '  periodic {',
+      '    crons = [',
+      '      "*/5 * * * *", # comment',
+      '      "@daily",',
+      '    ]',
+      '  }',
+      '}',
+      'job "inline" {',
+      '  periodic { crons = ["0 9 * * *", "0 17 * * *"] }',
+      '}',
+    ].join('\r\n');
+    expect(extractFromContent(hcl, 'batch.nomad.hcl')).toEqual([
+      { expression: '*/5 * * * *', line: 4, jobName: 'multi' },
+      { expression: '@daily', line: 5, jobName: 'multi' },
+      { expression: '0 9 * * *', line: 10, jobName: 'inline' },
+      { expression: '0 17 * * *', line: 10, jobName: 'inline' },
+    ].map((job) => ({
+      ...job, file: 'batch.nomad.hcl', platform: 'nomad',
+      timeZone: 'UTC', timeZoneSource: 'platform-default',
+    })));
+  });
+
+  it('ignores comments, unrelated scopes, strings, heredocs and computed schedules', () => {
+    const hcl = [
+      '# job "commented" { periodic { cron = "0 * * * *" } }',
+      '/* job "commented" {',
+      '  periodic { cron = "0 * * * *" }',
+      '} */',
+      'job "actual" {',
+      '  meta { cron = "0 * * * *" }',
+      '  description = "periodic { cron = \\"0 * * * *\\" }"',
+      '  group "nested" {',
+      '    task "example" {',
+      '      config { data = <<-EOF',
+      'job "heredoc" { periodic { cron = "0 * * * *" } }',
+      '      EOF',
+      '      }',
+      '    }',
+      '  }',
+      '  periodic {',
+      '    // cron = "0 * * * *"',
+      '    cron = "30 2 * * *" // inline comment',
+      '  }',
+      '}',
+      'job "computed" {',
+      '  periodic { crons = ["0 * * * *", var.cron] }',
+      '}',
+      'job "computed-tz" {',
+      '  periodic {',
+      '    cron = "30 2 * * *"',
+      '    time_zone = var.tz',
+      '  }',
+      '}',
+      'job "interpolated" {',
+      '  periodic { cron = "${var.cron}" }',
+      '}',
+    ].join('\n');
+    expect(extractFromContent(hcl, 'test.nomad')).toMatchObject([
+      { jobName: 'actual', expression: '30 2 * * *', line: 18 },
+    ]);
+    expect(extractFromContent(hcl, 'test.hcl')).toEqual([]);
+  });
+
+  it('keeps the default UTC for report and audits local wall-clock drift rather than false DST skips', () => {
+    const jobs = extractFromContent('job "billing" {\n periodic { cron = "30 2 * * *" }\n}', 'billing.nomad');
+    const options = { year: 2026, timeZone: 'America/New_York' };
+    const result = lintJobs(jobs, options);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      ruleId: 'CV004', severity: 'info', line: 2, message: expect.stringContaining('uses UTC'),
+    }));
+    expect(result.diagnostics).not.toContainEqual(expect.objectContaining({ ruleId: 'CV004', severity: 'warning' }));
+    const report = buildReportData(result, options);
+    expect(report.jobs).toMatchObject([{ platform: 'nomad', timeZone: 'UTC', dstIssues: [] }]);
+  });
+});
+
+describe('Nomad template strings', () => {
+  it('does not interpret braces or nested quotes in unrelated HCL templates as block syntax', () => {
+    const hcl = [
+      'job "example" {',
+      '  meta { label = "${format("}", var.name)}" }',
+      '  periodic { cron = "30 2 * * *" }',
+      '}',
+    ].join('\n');
+    expect(extractFromContent(hcl, 'template.nomad')).toMatchObject([
+      { jobName: 'example', expression: '30 2 * * *', line: 3 },
+    ]);
+  });
+});
+
+describe('Nomad invalid timezone', () => {
+  it('skips an unevaluable timezone without crashing lint or report, while preserving valid jobs', () => {
+    const hcl = [
+      'job "broken" {',
+      '  periodic {',
+      '    cron = "30 2 * * *"',
+      '    time_zone = "Invalid/Timezone"',
+      '  }',
+      '}',
+      'job "valid" {',
+      '  periodic { cron = "30 2 * * *" }',
+      '}',
+    ].join('\n');
+    const jobs = extractFromContent(hcl, 'zones.nomad');
+    expect(jobs).toMatchObject([{ jobName: 'valid', line: 8, timeZone: 'UTC' }]);
+    const result = lintJobs(jobs, { year: 2026 });
+    expect(buildReportData(result, { year: 2026 }).jobs).toHaveLength(1);
+  });
+});
+
+describe('Nomad cronexpr dialect', () => {
+  it('normalizes unrestricted years without interpreting a six-field cron as leading seconds', () => {
+    const hcl = [
+      'job "dialect" {',
+      '  periodic {',
+      '    crons = [',
+      '      "0 9 * * * *",',
+      '      "0 30 2 * * * *",',
+      '      "0 9 * * * 2027",',
+      '      "15 0 9 * * * *",',
+      '      "*/15 0 9 * * * *",',
+      '      "0 9 L * *",',
+      '      "0 9 15W * *",',
+      '      "0 9 * * 5#2",',
+      '      "@daily",',
+      '    ]',
+      '  }',
+      '}',
+    ].join('\n');
+    const jobs = extractFromContent(hcl, 'dialect.nomad');
+    expect(jobs).toMatchObject([
+      { expression: '0 9 * * *', line: 4 },
+      { expression: '30 2 * * *', line: 5 },
+      { expression: '@daily', line: 12 },
+    ]);
+    const report = buildReportData(lintJobs(jobs, { year: 2026 }), { year: 2026 });
+    expect(report.jobs[0]).toMatchObject({ slots24h: [540], timeZone: 'UTC' });
+  });
+});
+
+describe('Nomad empty timezone', () => {
+  it('treats an explicit empty time_zone as the default UTC', () => {
+    const hcl = [
+      'job "empty-zone" {',
+      '  periodic {',
+      '    cron = "0 9 * * * *"',
+      '    time_zone = ""',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(extractFromContent(hcl, 'empty.nomad')).toMatchObject([
+      { jobName: 'empty-zone', expression: '0 9 * * *', line: 3, timeZone: 'UTC', timeZoneSource: 'platform-default' },
+    ]);
   });
 });

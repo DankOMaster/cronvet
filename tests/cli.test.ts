@@ -240,3 +240,39 @@ describe('cronvet CLI', () => {
     }
   });
 });
+
+describe('Nomad CLI', () => {
+  it('detects jobspecs through list and check, keeping the effective schedule timezone', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cronvet-nomad-'));
+    try {
+      writeFileSync(join(dir, 'nightly.nomad.hcl'), [
+        'job "utc" {',
+        '  periodic { cron = "30 2 * * *" }',
+        '}',
+        'job "local" {',
+        '  periodic {',
+        '    crons = ["30 2 * * *", "0 9 * * *"]',
+        '    time_zone = "America/New_York"',
+        '  }',
+        '}',
+      ].join('\n'));
+      const listed = captureCli(['list', dir, '--platform', 'nomad', '--tz', 'Europe/London', '--format', 'json']);
+      expect(listed.code).toBe(0);
+      expect(JSON.parse(listed.stdout)).toMatchObject({
+        filesScanned: 1,
+        schedules: [
+          { platform: 'nomad', jobName: 'utc', expression: '30 2 * * *', line: 2, timeZone: 'UTC' },
+          { platform: 'nomad', jobName: 'local', expression: '30 2 * * *', line: 6, timeZone: 'America/New_York' },
+          { platform: 'nomad', jobName: 'local', expression: '0 9 * * *', line: 6, timeZone: 'America/New_York' },
+        ],
+      });
+      const checked = captureCli(['check', dir, '--format', 'json', '--year', '2026']);
+      expect(checked.code).toBe(0);
+      expect(JSON.parse(checked.stdout).diagnostics).toContainEqual(expect.objectContaining({
+        ruleId: 'CV004', line: 6, severity: 'warning', platform: 'nomad',
+      }));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

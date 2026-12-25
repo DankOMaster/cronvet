@@ -8,6 +8,7 @@ const UTC_ONLY_PLATFORMS = new Set<Platform>([
   'render',
   'netlify',
   'aws-eventbridge',
+  'nomad',
 ]);
 
 function pad2(n: number): string {
@@ -70,7 +71,7 @@ export const dstTransitionRule: LintRule = {
             diagnostics.push({
               ruleId: 'CV004',
               severity: 'info',
-              message: `${job.platform} runs strictly in UTC: "${job.expression}" shifts in ${auditTz} between ${janTime} (Jan) and ${julTime} (Jul) due to DST.`,
+              message: `${job.platform === 'nomad' ? 'nomad uses UTC when time_zone is omitted' : `${job.platform} runs strictly in UTC`}: "${job.expression}" shifts in ${auditTz} between ${janTime} (Jan) and ${julTime} (Jul) due to DST.`,
               hint: `If this job must always fire at a fixed local wall-clock hour in ${auditTz}, guard the local hour in code or schedule both candidate UTC hours with an idempotent check.`,
               file: job.file,
               line: job.line,
