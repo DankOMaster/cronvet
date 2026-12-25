@@ -2,7 +2,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, and **Render**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, and **PostgreSQL / Supabase `pg_cron`**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -77,8 +77,9 @@ expectCron('15 6 * * 1-5')
 | **Kubernetes `CronJob`** | `**/*.yml`, `**/*.yaml` (`kind: CronJob`) | Reads explicit `spec.timeZone` (flags DST skips/double-runs!) |
 | **GitLab CI** | `.gitlab-ci.yml`, `.gitlab/schedules.yml` | Reads `cron:` & optional `cron_timezone:` |
 | **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
+| **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 
-Want to add AWS EventBridge, Terraform, Fly.io, Supabase `pg_cron`, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+Want to add AWS EventBridge, Terraform, Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
 ---
 
@@ -109,7 +110,20 @@ Drop an optional `.cronvetrc.json` (or `cronvet.config.json`) in your repository
 }
 ```
 
-CLI flags (`--tz`, `--year`, `--strict`, `--ignore`) always override config file settings. You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown`.
+CLI flags (`--tz`, `--year`, `--strict`, `--ignore`) always override config file settings. You can also render a GitHub Job Summary Markdown table via `npx cronvet check . --format markdown` or a SARIF 2.1.0 report for GitHub Code Scanning via `npx cronvet check . --format sarif`.
+
+### Inline Suppressions (`cronvet-ignore`)
+
+Suppress a single intentional schedule inline (on the same line or immediately above it) without disabling the rule repo-wide:
+
+```yaml
+on:
+  schedule:
+    # cronvet-ignore CV005 -- intentional top-of-hour billing batch
+    - cron: '0 0 * * *'
+```
+
+Supports `#` (YAML/TOML), `//` (JSONC), `--` (SQL `pg_cron`), and `/* ... */` comments. Omit rule IDs (`# cronvet-ignore`) to suppress all rules for that schedule.
 
 ---
 

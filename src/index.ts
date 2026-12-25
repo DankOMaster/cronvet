@@ -11,6 +11,8 @@ export { CRON_ALIASES, explainCron, matchesDateParts, parseCron } from './parser
 export { buildReportData, generateHtmlReport } from './report.js';
 export type { CollisionSlot, ReportData, ReportDstWindow, ReportJobRow } from './report.js';
 export { BUILTIN_RULES, runRules } from './rules/index.js';
+export { formatSarif } from './sarif.js';
+export type { FormatSarifOptions } from './sarif.js';
 export {
   estimateMinIntervalMinutes,
   findDstIssues,
@@ -21,6 +23,11 @@ export {
   getZonedParts,
   isValidTimeZone,
 } from './simulator.js';
+export {
+  applyInlineSuppressions,
+  getInlineIgnoredRules,
+  parseIgnoreComment,
+} from './suppression.js';
 export { CronAssertionError, expectCron } from './test-helper.js';
 export type { CronExpectation } from './test-helper.js';
 export type * from './types.js';

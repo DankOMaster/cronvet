@@ -49,6 +49,7 @@ export type Platform =
   | 'kubernetes'
   | 'gitlab-ci'
   | 'render'
+  | 'pg-cron'
   | 'generic';
 
 export interface CronJobEntry {
@@ -66,6 +67,11 @@ export interface CronJobEntry {
   timeZone?: string;
   /** Where the timezone came from. */
   timeZoneSource: 'explicit' | 'platform-default' | 'inferred';
+  /**
+   * Optional rule IDs/names suppressed via inline comments (e.g. `# cronvet-ignore CV005`).
+   * `['*']` suppresses all rules for this job entry.
+   */
+  ignoredRules?: string[];
 }
 
 export interface ZonedDateParts {

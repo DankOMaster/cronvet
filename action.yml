@@ -28,11 +28,15 @@ inputs:
     required: false
     default: ''
   format:
-    description: 'Output format: github (default), pretty, or json'
+    description: 'Output format: github (default), pretty, json, markdown, or sarif'
     required: false
     default: 'github'
   report-path:
     description: 'Optional output path for generating a self-contained HTML visual timeline report'
+    required: false
+    default: ''
+  sarif-file:
+    description: 'Optional output path for writing a SARIF 2.1.0 report (for GitHub Code Scanning)'
     required: false
     default: ''
 
@@ -40,6 +44,9 @@ outputs:
   report-path:
     description: 'Path to the generated HTML visual timeline report (if report-path input was set)'
     value: ${{ inputs.report-path }}
+  sarif-file:
+    description: 'Path to the generated SARIF 2.1.0 report (if sarif-file input was set)'
+    value: ${{ inputs.sarif-file }}
 
 runs:
   using: 'composite'
@@ -54,6 +61,7 @@ runs:
         CRONVET_IGNORE: ${{ inputs.ignore }}
         CRONVET_FORMAT: ${{ inputs.format }}
         CRONVET_REPORT_PATH: ${{ inputs.report-path }}
+        CRONVET_SARIF_FILE: ${{ inputs.sarif-file }}
       run: |
         ARGS=("check" "$CRONVET_PATH" "--format" "$CRONVET_FORMAT")
         if [ -n "$CRONVET_TZ" ]; then
@@ -78,6 +86,21 @@ runs:
             REPORT_ARGS+=("--year" "$CRONVET_YEAR")
           fi
           npx -y cronvet "${REPORT_ARGS[@]}"
+        fi
+
+        if [ -n "$CRONVET_SARIF_FILE" ]; then
+          SARIF_ARGS=("check" "$CRONVET_PATH" "--format" "sarif")
+          if [ -n "$CRONVET_TZ" ]; then
+            SARIF_ARGS+=("--tz" "$CRONVET_TZ")
+          fi
+          if [ -n "$CRONVET_YEAR" ]; then
+            SARIF_ARGS+=("--year" "$CRONVET_YEAR")
+          fi
+          if [ -n "$CRONVET_IGNORE" ]; then
+            SARIF_ARGS+=("--ignore" "$CRONVET_IGNORE")
+          fi
+          mkdir -p "$(dirname "$CRONVET_SARIF_FILE")"
+          npx -y cronvet "${SARIF_ARGS[@]}" > "$CRONVET_SARIF_FILE" || true
         fi
 
         if [ -n "$GITHUB_STEP_SUMMARY" ]; then

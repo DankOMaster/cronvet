@@ -8,6 +8,7 @@ import {
   checkProject,
   explainCron,
   findDstIssues,
+  formatSarif,
   formatZonedDate,
   generateHtmlReport,
   getNextRuns,
@@ -162,7 +163,7 @@ Usage:
 Options (check):
   --tz <IANA>           Audit DST impact against a timezone (e.g. America/New_York)
   --year <YYYY>         Year to simulate DST transitions (default: current UTC year)
-  --format <fmt>        Output format: pretty (default), json, github, markdown
+  --format <fmt>        Output format: pretty (default), json, github, markdown, sarif
   --ignore <ids>        Comma-separated rule IDs or names to ignore (e.g. CV005,CV006)
   --strict              Exit with code 1 on warnings as well as errors
 
@@ -267,11 +268,15 @@ export function runCli(
       if (output) io.stdout(output);
     } else if (format === 'markdown') {
       io.stdout(formatMarkdown(result));
+    } else if (format === 'sarif') {
+      io.stdout(formatSarif(result, { version: pkg.version }));
     } else if (format === 'pretty') {
       const useColor = Boolean(io.isTty) && !flags['no-color'];
       io.stdout(formatPretty(result, useColor));
     } else {
-      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, github, or markdown.`);
+      io.stderr(
+        `Error: Unknown --format "${format}". Expected pretty, json, github, markdown, or sarif.`,
+      );
       return 2;
     }
 

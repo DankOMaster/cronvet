@@ -63,6 +63,15 @@ describe('cronvet CLI', () => {
       expect(md.stdout).toContain('## cronvet Schedule Audit');
       expect(md.stdout).toContain('| **ERROR** | `CV002` |');
 
+      const sarif = captureCli(['check', dir, '--format', 'sarif']);
+      expect(sarif.code).toBe(1);
+      const sarifParsed = JSON.parse(sarif.stdout) as {
+        version: string;
+        runs: Array<{ results: Array<{ ruleId: string; level: string }> }>;
+      };
+      expect(sarifParsed.version).toBe('2.1.0');
+      expect(sarifParsed.runs[0]!.results.some((r) => r.ruleId === 'CV002' && r.level === 'error')).toBe(true);
+
       const json = captureCli(['check', dir, '--format', 'json']);
       expect(json.code).toBe(1);
       const parsed = JSON.parse(json.stdout) as { errorCount: number; warningCount: number };

@@ -8,12 +8,14 @@ const FIVE_FIELD_ONLY_PLATFORMS = new Set<Platform>([
   'kubernetes',
   'gitlab-ci',
   'render',
+  'pg-cron',
 ]);
 
 const NO_ALIAS_PLATFORMS = new Set<Platform>([
   'github-actions',
   'vercel',
   'render',
+  'pg-cron',
 ]);
 
 /**
