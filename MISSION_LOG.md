@@ -57,6 +57,6 @@ Tracking progress toward qualifying for **Anthropic's Claude for Open Source** a
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
 | 1 | 2026-12-24 | `DresdenGman/EPSILON-trading-simulator` | [PR #55](https://github.com/DresdenGman/EPSILON-trading-simulator/pull/55) (Fixes #54) | Bug + Tests | Open | Verified all 6 acceptance criteria (`packages/core` 56/56 + `apps/lab` 20/20 + `oxlint` 0 errors) |
 | 2 | 2026-12-24 | `nazarli-shabnam/devkit` | [PR #190](https://github.com/nazarli-shabnam/devkit/pull/190) (Closes #160) | Bug + Tests | Open | Verified `npm run lint` (0 errors), `npm test` (45/45 suites, 466/466 tests), `require('.')` exits 0, and 0 `.map` files in tarball |
-| 3 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #286](https://github.com/valtoryn/warehouse-robotics/pull/286) (Fixes #263) | Bug + Tests | Open | Verified `ruff` (0 issues), Linux `mypy` (0 issues / 109 files), and unit + HTTP API tests (`test_api_int_value.py` 6/6 + fleet API & hygiene suites) |
+| 3 | 2026-12-24 | `valtoryn/warehouse-robotics` | [PR #286](https://github.com/valtoryn/warehouse-robotics/pull/286) (Follow-up to #263) | Tests | Updated for Merge | Maintainer (`@bhogesararam23`) praised test coverage & asked to scope to test-only after #285 merged; merged `main`, split `replenish`/`movements` tests, asserted field names in 400 details, filled PR template |
 
 **Running Total (12-month rolling window):** `0 / 100` merged external PRs (`3` open across `3` distinct TypeScript & Python repos).
