@@ -13,6 +13,7 @@ import { netlifyExtractor } from './netlify.js';
 import { nomadExtractor } from './nomad.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
+import { serverlessExtractor } from './serverless.js';
 import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
 
@@ -26,6 +27,7 @@ export { netlifyExtractor } from './netlify.js';
 export { nomadExtractor } from './nomad.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
+export { serverlessExtractor } from './serverless.js';
 export { terraformExtractor } from './terraform.js';
 export { vercelExtractor } from './vercel.js';
 
@@ -41,6 +43,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   netlifyExtractor,
   awsEventBridgeExtractor,
   nomadExtractor,
+  serverlessExtractor,
   terraformExtractor,
 ];
 

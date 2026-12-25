@@ -120,6 +120,7 @@ export function buildReportData(
     const effectiveTz =
       (job.timeZoneSource === 'explicit' ||
         job.platform === 'aws-eventbridge' ||
+        job.platform === 'serverless' ||
         job.platform === 'nomad' ||
         job.platform === 'terraform') &&
       job.timeZone

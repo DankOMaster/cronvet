@@ -231,6 +231,17 @@ describe('cronvet CLI', () => {
         timeZone: 'America/New_York',
       });
 
+      writeFileSync(
+        join(dir, 'serverless.yml'),
+        'functions:\n  sync:\n    events:\n      - schedule: cron(0 2 * * ? *)\n',
+      );
+      const serverless = captureCli([
+        'list', dir, '--platform', 'serverless', '--tz', 'America/New_York', '--format', 'json',
+      ]);
+      expect(JSON.parse(serverless.stdout).schedules).toMatchObject([
+        { jobName: 'sync', expression: '0 2 * * *', timeZone: 'UTC' },
+      ]);
+
       const md = captureCli(['list', dir, '--format', 'markdown']);
       expect(md.code).toBe(0);
       expect(md.stdout).toContain('## cronvet Schedule Inventory');

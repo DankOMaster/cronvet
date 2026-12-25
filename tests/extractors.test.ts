@@ -583,3 +583,66 @@ describe('Nomad empty timezone', () => {
     ]);
   });
 });
+
+describe('Serverless Framework', () => {
+  it('extracts shorthand and object schedules with their function names and source lines', () => {
+    const yaml = [
+      'functions:',
+      '  nightlyReport:',
+      '    handler: handler.nightly',
+      '    events:',
+      '      - schedule: cron(0 2 * * ? *)',
+      '      - schedule: # another trigger',
+      '          enabled: true',
+      '          rate: "cron(15 10 * * ? *)" # daily',
+      '  send-mail:',
+      '    events:',
+      "    - schedule: 'cron(0 9 ? * 2-6 *)'",
+    ].join('\r\n');
+
+    const jobs = extractFromContent(yaml, 'services/serverless.yaml');
+    expect(jobs).toMatchObject([
+      {
+        platform: 'serverless', file: 'services/serverless.yaml', line: 5,
+        jobName: 'nightlyReport', expression: '0 2 * * *',
+        timeZone: 'UTC', timeZoneSource: 'platform-default',
+      },
+      { line: 8, jobName: 'nightlyReport', expression: '15 10 * * *' },
+      { line: 11, jobName: 'send-mail', expression: '0 9 * * 1-5' },
+    ]);
+    const options = { year: 2026, timeZone: 'America/New_York' };
+    expect(runRules(jobs, options)).toContainEqual(
+      expect.objectContaining({ ruleId: 'CV004', line: 5, severity: 'info' }),
+    );
+    const report = buildReportData(lintJobs(jobs, options), options);
+    expect(report.dstHazardCount).toBe(0);
+    expect(report.jobs[0]?.timeZone).toBe('UTC');
+    expect(extractFromContent(yaml, 'other-serverless.yml')).toEqual([]);
+  });
+
+  it('ignores unrelated keys, comments, rate expressions, and restricted years', () => {
+    const yaml = [
+      'functions:',
+      '  worker:',
+      '    events:',
+      '      # - schedule: cron(0 1 * * ? *)',
+      '      - schedule: rate(1 hour)',
+      '      - schedule:',
+      '          input: |',
+      '            rate: cron(0 1 * * ? *)',
+      '      - schedule:',
+      '          rate: cron(0 1 1 JAN ? 2027)',
+      '          input:',
+      '            rate: cron(0 1 * * ? *)',
+      '      - http:',
+      '          rate: cron(0 1 * * ? *)',
+      '    environment:',
+      '      - schedule: cron(0 1 * * ? *)',
+      'custom:',
+      '  worker:',
+      '    events:',
+      '      - schedule: cron(0 1 * * ? *)',
+    ].join('\n');
+    expect(extractFromContent(yaml, 'serverless.yml')).toEqual([]);
+  });
+});
