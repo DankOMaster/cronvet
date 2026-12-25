@@ -7,7 +7,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, and **AWS EventBridge**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **HashiCorp Nomad**, and **Terraform**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -97,9 +97,12 @@ expectCron('15 6 * * 1-5')
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
 | **AWS EventBridge** | `template.yaml`, `template.yml` | SAM `Schedule` and EventBridge rules use UTC. SAM `ScheduleV2` and Scheduler schedules honor `ScheduleExpressionTimezone`. |
+| **HashiCorp Nomad** | `*.nomad`, `*.nomad.hcl` | Reads literal `periodic.cron` / `periodic.crons` and optional `time_zone` (defaults to UTC). |
 | **Terraform** | `*.tf` (`google_cloud_scheduler_job`, `aws_cloudwatch_event_rule`) | Google Cloud Scheduler uses 5-field POSIX cron and honors literal `time_zone` (defaults to UTC); CloudWatch rules run in UTC. |
 
 For EventBridge, use literal `cron(...)` values in block-style YAML. For example, `cron(30 2 * * ? *)` becomes `30 2 * * *` for analysis. Numeric weekdays shift from 1–7 to 0–6. The extractor skips restricted years, `rate(...)`, `at(...)`, and computed expressions. The POSIX parser does not support AWS extensions such as `L`, `W`, or `#`.
+
+Nomad extraction supports literal schedules in job-level `periodic` blocks. Computed HCL expressions (including interpolations and computed time zones) are not evaluated. An omitted or empty `time_zone` defaults to UTC. Periodic blocks with a nonempty explicit timezone not recognized by the simulator are skipped rather than assuming UTC. Nomad uses a [cronexpr](https://github.com/hashicorp/cronexpr#other-details) dialect: six fields include a trailing year, not leading seconds. For analysis, unrestricted year (`*`) and an explicit zero second in seven-field schedules are removed; restricted years, nonzero/variable seconds, and extended date selectors (`L`, `W`, `#`, `?`) are skipped. Extraction inventories configured schedules, including disabled periodic blocks. The minute-resolution report analyzes each `crons` entry separately; it does not deduplicate overlapping expressions into the single runtime launch Nomad would make.
 
 For Terraform, the extractor only reads directly assigned quoted schedules and time zones; computed values, templates, heredocs and unknown time zones are skipped. CloudWatch cron expressions are normalized using the same rules as EventBridge. Cron aliases and Google Cloud Scheduler’s alternative groc formats are not supported. The `.terraform` module/provider cache is skipped during directory scanning.
 
