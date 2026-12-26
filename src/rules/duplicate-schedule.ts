@@ -19,6 +19,9 @@ export const duplicateScheduleRule: LintRule = {
       // Static Celery calls have no resolved task identity. Equal schedules in
       // one Python file may belong to different tasks (CV006 still applies).
       if (job.platform === 'celery-beat' && !job.jobName) continue;
+      // Static Node calls do not resolve callback identity either; equal schedules
+      // may target different jobs. CV006 still detects coincident schedules.
+      if (job.platform === 'node-cron' && !job.jobName) continue;
 
       const parsed = context.parsedByJob.get(job);
       if (!parsed || !parsed.ok) continue;

@@ -100,7 +100,9 @@ export const dstTransitionRule: LintRule = {
         diagnostics.push({
           ruleId: 'CV004',
           severity: 'warning',
-          message: `DST spring-forward skip in ${auditTz}: "${job.expression}" targets nonexistent wall time ${first.date} ${first.wallTime}${extra}.`,
+          message: job.platform === 'node-cron'
+              ? `DST spring-forward gap in ${auditTz}: "${job.expression}" targets nonexistent wall time ${first.date} ${first.wallTime}${extra}; the library/version determines whether execution is skipped or shifted.`
+              : `DST spring-forward skip in ${auditTz}: "${job.expression}" targets nonexistent wall time ${first.date} ${first.wallTime}${extra}.`,
           hint: 'Avoid scheduling critical jobs during the 01:00–03:59 local DST window, or run schedules in UTC.',
           file: job.file,
           line: job.line,
@@ -116,7 +118,9 @@ export const dstTransitionRule: LintRule = {
         diagnostics.push({
           ruleId: 'CV004',
           severity: 'warning',
-          message: `DST fall-back overlap in ${auditTz}: "${job.expression}" targets ambiguous wall time ${first.date} ${first.wallTime} and may fire twice${extra}.`,
+          message: job.platform === 'node-cron'
+              ? `DST fall-back overlap in ${auditTz}: "${job.expression}" targets ambiguous wall time ${first.date} ${first.wallTime}${extra}; the library/version determines whether execution repeats or is suppressed.`
+              : `DST fall-back overlap in ${auditTz}: "${job.expression}" targets ambiguous wall time ${first.date} ${first.wallTime} and may fire twice${extra}.`,
           hint: 'Ensure the job handler is strictly idempotent, move it outside the DST overlap hour, or schedule in UTC.',
           file: job.file,
           line: job.line,

@@ -57,6 +57,7 @@ export type Platform =
   | 'serverless'
   | 'nomad'
   | 'terraform'
+  | 'node-cron'
   | 'generic';
 
 export interface CronJobEntry {
