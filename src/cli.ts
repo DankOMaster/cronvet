@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeWindow,
   applyStaggerPlan,
+  calculateScheduleBudget,
   checkProject,
   convertCron,
+  diffGitSchedules,
   explainCron,
   exportSchedules,
   findDstIssues,
@@ -21,6 +23,7 @@ import {
   parseCron,
   parseWindowTimestamp,
   scanDirectory,
+  startMcpServer,
   suggestStaggeredSchedules,
   VALID_CONVERT_TARGETS,
   VALID_EXPORT_FORMATS,
@@ -29,6 +32,8 @@ import type {
   ConvertTarget,
   CronvetConfig,
   ExportFormat,
+  ScheduleBudgetResult,
+  ScheduleDiffResult,
   StaggerPlan,
   WindowAnalysisResult,
 } from './index.js';
@@ -323,16 +328,162 @@ export function formatStaggerPretty(plan: StaggerPlan, useColor: boolean): strin
   return lines.join('\n').trimEnd();
 }
 
+function formatSignedDelta(n: number): string {
+  return n > 0 ? `+${n}` : String(n);
+}
+
+export function formatDiffMarkdown(diff: ScheduleDiffResult): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Schedule Diff');
+  lines.push('');
+  lines.push(
+    `- **Comparing:** \`${diff.baseRef}\` → \`${diff.headRef}\` · **Added:** ${diff.added.length} · **Modified:** ${diff.modified.length} · **Removed:** ${diff.removed.length} · **Unchanged:** ${diff.unchangedCount}`,
+  );
+  lines.push(
+    `- **Monthly run budget (30d):** ${diff.totalBaseMonthlyRuns.toLocaleString('en-US')} → ${diff.totalHeadMonthlyRuns.toLocaleString('en-US')} (**${formatSignedDelta(diff.monthlyRunsDelta)}**/mo) · **New issues:** ${diff.newDiagnostics.length} · **Resolved:** ${diff.resolvedDiagnostics.length}`,
+  );
+  lines.push('');
+
+  if (diff.added.length === 0 && diff.modified.length === 0 && diff.removed.length === 0) {
+    lines.push('No schedule changes detected.');
+    return lines.join('\n');
+  }
+
+  lines.push('| Change | Location | Platform | Schedule | Monthly Runs |');
+  lines.push('| :--- | :--- | :--- | :--- | ---: |');
+  for (const j of diff.added) {
+    lines.push(
+      `| **ADDED** | \`${escapeMarkdownCell(`${j.file}:${j.line}`)}\` | ${escapeMarkdownCell(j.platform)} | \`${escapeMarkdownCell(j.expression)}\` | +${j.monthlyRuns} |`,
+    );
+  }
+  for (const j of diff.modified) {
+    lines.push(
+      `| **MODIFIED** | \`${escapeMarkdownCell(`${j.file}:${j.line}`)}\` | ${escapeMarkdownCell(j.platform)} | \`${escapeMarkdownCell(j.beforeExpression)}\` → \`${escapeMarkdownCell(j.afterExpression)}\` | ${formatSignedDelta(j.monthlyRunsDelta)} |`,
+    );
+  }
+  for (const j of diff.removed) {
+    lines.push(
+      `| **REMOVED** | \`${escapeMarkdownCell(`${j.file}:${j.line}`)}\` | ${escapeMarkdownCell(j.platform)} | \`${escapeMarkdownCell(j.expression)}\` | -${j.monthlyRuns} |`,
+    );
+  }
+
+  if (diff.newDiagnostics.length > 0) {
+    lines.push('');
+    lines.push('### New Diagnostics Introduced');
+    for (const d of diff.newDiagnostics) {
+      lines.push(`- **${d.severity.toUpperCase()}** \`${d.ruleId}\` \`${d.file}:${d.line}\` — ${d.message}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export function formatDiffPretty(diff: ScheduleDiffResult, useColor: boolean): string {
+  const c = (code: string, text: string): string =>
+    useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const lines: string[] = [];
+  lines.push(`Schedule diff: ${diff.baseRef} -> ${diff.headRef} (TZ: ${diff.timeZone})`);
+  lines.push(
+    `Changes: +${diff.added.length} added, ~${diff.modified.length} modified, -${diff.removed.length} removed, ${diff.unchangedCount} unchanged`,
+  );
+  lines.push(
+    `Monthly runs (30d): ${diff.totalBaseMonthlyRuns} -> ${diff.totalHeadMonthlyRuns} (${formatSignedDelta(diff.monthlyRunsDelta)}/mo)`,
+  );
+
+  if (diff.added.length > 0 || diff.modified.length > 0 || diff.removed.length > 0) {
+    lines.push('');
+    for (const j of diff.added) {
+      lines.push(`  ${c('32', '+ ADD')} ${j.file}:${j.line} (${j.platform})  ${j.expression}  [+${j.monthlyRuns}/mo]`);
+    }
+    for (const j of diff.modified) {
+      lines.push(
+        `  ${c('33', '~ MOD')} ${j.file}:${j.line} (${j.platform})  ${j.beforeExpression} -> ${j.afterExpression}  [${formatSignedDelta(j.monthlyRunsDelta)}/mo]`,
+      );
+    }
+    for (const j of diff.removed) {
+      lines.push(`  ${c('31', '- REM')} ${j.file}:${j.line} (${j.platform})  ${j.expression}  [-${j.monthlyRuns}/mo]`);
+    }
+  }
+
+  if (diff.newDiagnostics.length > 0) {
+    lines.push('');
+    lines.push(c('31', `New diagnostics introduced (${diff.newDiagnostics.length}):`));
+    for (const d of diff.newDiagnostics) {
+      lines.push(`  [${d.ruleId}] ${d.file}:${d.line} — ${d.message}`);
+    }
+  }
+  if (diff.resolvedDiagnostics.length > 0) {
+    lines.push('');
+    lines.push(c('32', `Resolved diagnostics (${diff.resolvedDiagnostics.length}):`));
+    for (const d of diff.resolvedDiagnostics) {
+      lines.push(`  [${d.ruleId}] ${d.file}:${d.line} — ${d.message}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export function formatBudgetMarkdown(budget: ScheduleBudgetResult): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Execution Volume Budget');
+  lines.push('');
+  lines.push(
+    `- **Schedules:** ${budget.totalJobs} · **Total / 30d:** ${budget.totalMonthlyRuns.toLocaleString('en-US')} runs · **Est. / Year:** ${budget.totalAnnualRuns.toLocaleString('en-US')} runs`,
+  );
+  lines.push('');
+  if (budget.jobs.length === 0) {
+    lines.push('No scheduled jobs found.');
+    return lines.join('\n');
+  }
+  lines.push('| Platform | Location | Expression | Runs / 30d | Est. Runs / Year |');
+  lines.push('| :--- | :--- | :--- | ---: | ---: |');
+  for (const j of budget.jobs) {
+    lines.push(
+      `| ${escapeMarkdownCell(j.platform)} | \`${escapeMarkdownCell(`${j.file}:${j.line}`)}\` | \`${escapeMarkdownCell(j.expression)}\` | ${j.monthlyRuns.toLocaleString('en-US')} | ${j.annualRuns.toLocaleString('en-US')} |`,
+    );
+  }
+  return lines.join('\n');
+}
+
+export function formatBudgetPretty(budget: ScheduleBudgetResult, useColor: boolean): string {
+  const c = (code: string, text: string): string =>
+    useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const lines: string[] = [];
+  lines.push(
+    `Execution budget across ${budget.totalJobs} schedule(s): ${budget.totalMonthlyRuns.toLocaleString('en-US')} runs/30d (~${budget.totalAnnualRuns.toLocaleString('en-US')}/year)`,
+  );
+  if (budget.byPlatform.length > 0) {
+    lines.push('');
+    lines.push(c('1', 'By Platform:'));
+    for (const p of budget.byPlatform) {
+      lines.push(
+        `  ${p.platform.padEnd(20)} ${String(p.jobCount).padStart(3)} job(s)   ${String(p.monthlyRuns).padStart(7)} / 30d   ~${p.annualRuns.toLocaleString('en-US')}/yr`,
+      );
+    }
+  }
+  if (budget.jobs.length > 0) {
+    lines.push('');
+    lines.push(c('1', 'Top Schedules:'));
+    for (const j of budget.jobs) {
+      lines.push(
+        `  ${String(j.monthlyRuns).padStart(6)}/30d  ${c('36', j.expression.padEnd(18))} ${j.file}:${j.line} ${c('90', `(${j.platform})`)}`,
+      );
+    }
+  }
+  return lines.join('\n');
+}
+
 function getHelpText(): string {
   return `cronvet v${pkg.version} — Cross-platform cron linter, DST simulator & schedule toolkit
 
 Usage:
   cronvet check [dir] [options]       Scan a repo for cron bugs, DST hazards & collisions
   cronvet list [dir] [options]        List all discovered schedules with next run & meaning
+  cronvet diff <base> [head] [opts]   Diff schedules across git refs + monthly run delta
+  cronvet budget [dir] [options]      Estimate monthly & annual run counts by job & platform
   cronvet window [dir] [options]      List every job firing during a maintenance/ops window
   cronvet stagger [dir] [options]     De-collide thundering-herd schedules (preview or --apply)
   cronvet convert "<expr>" --to <dst> Convert a cron expression between platform dialects
   cronvet export [dir] [options]      Export repo schedules to .ics calendar, .csv, or Mermaid
+  cronvet mcp                         Start the zero-dep stdio MCP server for AI agents
   cronvet init [dir] [options]        Create a .cronvetrc.json config in a repository
   cronvet report [dir] [options]      Generate an interactive HTML timeline & DST report
   cronvet explain "<expr>" [options]  Explain a cron expression, next runs & DST impact
@@ -346,10 +497,17 @@ Options (check):
   --strict              Exit with code 1 on warnings as well as errors
   --fail-on <level>     Exit code threshold: error (default), warning, info, or none
 
-Options (list):
-  --tz <IANA>           Display next runs in a timezone (default: config or UTC)
+Options (list / budget):
+  --tz <IANA>           Display & fallback timezone (default: config or UTC)
   --format <fmt>        Output format: pretty (default), json, markdown
   --platform <ids>      Filter by comma-separated platform IDs (e.g. github-actions,crontab)
+
+Options (diff):
+  --dir <path>          Repository directory (default: ".")
+  --tz <IANA>           Audit timezone for DST & monthly run math (default: config or UTC)
+  --year <YYYY>         Year for DST simulation (default: current UTC year)
+  --format <fmt>        Output format: pretty (default), json, markdown
+  --ignore <ids>        Comma-separated rule IDs to ignore
 
 Options (window):
   --from <ISO>          Window start timestamp (required, e.g. 2026-03-08T01:00Z)
@@ -720,6 +878,106 @@ export function runCli(
     return 0;
   }
 
+  if (command === 'diff') {
+    const rawFirst = positionals[0];
+    if (!rawFirst) {
+      io.stderr('Error: Missing base git ref. Usage: cronvet diff main [HEAD] [--dir .] [--format markdown]');
+      return 2;
+    }
+
+    let baseRef = rawFirst;
+    let headRef = positionals[1];
+    if (!headRef && rawFirst.includes('..')) {
+      const dotParts = rawFirst.split('..');
+      if (dotParts[0]) {
+        baseRef = dotParts[0];
+        headRef = dotParts[1] || undefined;
+      }
+    }
+
+    const targetDir = resolve(typeof flags.dir === 'string' ? flags.dir : '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const ignoreRules =
+      typeof flags.ignore === 'string'
+        ? flags.ignore
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+    let diffResult: ScheduleDiffResult;
+    try {
+      diffResult = diffGitSchedules(targetDir, {
+        baseRef,
+        headRef,
+        timeZone: tzFlag,
+        year: typeof flags.year === 'string' ? yearFlag : undefined,
+        ignoreRules,
+      });
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    if (format === 'json') {
+      io.stdout(JSON.stringify(diffResult, null, 2));
+    } else if (format === 'markdown') {
+      io.stdout(formatDiffMarkdown(diffResult));
+    } else if (format === 'pretty') {
+      const useColor = Boolean(io.isTty) && !flags['no-color'];
+      io.stdout(formatDiffPretty(diffResult, useColor));
+    } else {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or markdown.`);
+      return 2;
+    }
+    return 0;
+  }
+
+  if (command === 'budget') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const platformFilter =
+      typeof flags.platform === 'string'
+        ? new Set(
+            flags.platform
+              .split(',')
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean),
+          )
+        : null;
+
+    let projectConfig: CronvetConfig;
+    try {
+      projectConfig = loadProjectConfig(targetDir).config;
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    const scan = scanDirectory(targetDir, undefined, projectConfig.exclude ?? []);
+    const filteredJobs = platformFilter
+      ? scan.jobs.filter((j) => platformFilter.has(j.platform.toLowerCase()))
+      : scan.jobs;
+    const displayTz = tzFlag ?? projectConfig.timeZone ?? 'UTC';
+    const budget = calculateScheduleBudget(filteredJobs, {
+      timeZone: displayTz,
+      year: yearFlag,
+    });
+
+    if (format === 'json') {
+      io.stdout(JSON.stringify(budget, null, 2));
+    } else if (format === 'markdown') {
+      io.stdout(formatBudgetMarkdown(budget));
+    } else if (format === 'pretty') {
+      const useColor = Boolean(io.isTty) && !flags['no-color'];
+      io.stdout(formatBudgetPretty(budget, useColor));
+    } else {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or markdown.`);
+      return 2;
+    }
+    return 0;
+  }
+
   if (command === 'window') {
     const targetDir = resolve(positionals[0] ?? '.');
     const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
@@ -997,6 +1255,11 @@ function isInvokedDirectly(): boolean {
 }
 
 if (isInvokedDirectly()) {
-  const code = runCli(process.argv.slice(2));
-  process.exitCode = code;
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'mcp' && !argv.includes('--help') && !argv.includes('-h')) {
+    void startMcpServer();
+  } else {
+    const code = runCli(argv);
+    process.exitCode = code;
+  }
 }

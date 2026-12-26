@@ -8,9 +8,29 @@ export { CONFIG_FILENAMES, loadProjectConfig, matchesExcludePattern } from './co
 export type { CronvetConfig } from './config.js';
 export { convertCron, VALID_CONVERT_TARGETS } from './convert.js';
 export type { ConvertResult, ConvertTarget } from './convert.js';
+export {
+  calculateScheduleBudget,
+  diffGitSchedules,
+  diffSchedules,
+  estimateMonthlyRuns,
+  scanGitRef,
+} from './diff.js';
+export type {
+  DiffAddedRemovedJob,
+  DiffGitOptions,
+  DiffModifiedJob,
+  DiffSchedulesOptions,
+  JobBudgetRow,
+  MonthlyRunsOptions,
+  PlatformBudgetRow,
+  ScheduleBudgetResult,
+  ScheduleDiffResult,
+} from './diff.js';
 export { exportSchedules, VALID_EXPORT_FORMATS } from './export.js';
 export type { ExportFormat, ExportSchedulesOptions, ExportSchedulesResult } from './export.js';
 export { BUILTIN_EXTRACTORS, extractFromContent, scanDirectory } from './extractors/index.js';
+export { handleMcpRequest, MCP_PROTOCOL_VERSION, MCP_TOOLS, startMcpServer } from './mcp.js';
+export type { JsonRpcRequest, JsonRpcResponse, McpToolDefinition } from './mcp.js';
 export { CRON_ALIASES, explainCron, matchesDateParts, parseCron } from './parser.js';
 export { buildReportData, generateHtmlReport } from './report.js';
 export type { CollisionSlot, ReportData, ReportDstWindow, ReportJobRow } from './report.js';

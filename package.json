@@ -1,7 +1,7 @@
 {
   "name": "@dankomaster/cronvet",
-  "version": "0.7.0",
-  "description": "Cross-platform cron & scheduled-job toolkit: linter, DST/window simulator, dialect converter, collision staggerer, calendar exporter, and test helper.",
+  "version": "0.8.0",
+  "description": "Cross-platform cron & scheduled-job toolkit: linter, DST/window simulator, git diff & run budget, dialect converter, collision staggerer, calendar exporter, and MCP server.",
   "keywords": [
     "cron",
     "crontab",
@@ -20,6 +20,7 @@
     "celery",
     "node-cron",
     "ical",
+    "mcp",
     "cli",
     "devops",
     "testing"

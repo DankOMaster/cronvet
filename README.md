@@ -86,6 +86,19 @@ npx @dankomaster/cronvet export . --format ics --days 14 --out schedules.ics
 npx @dankomaster/cronvet export . --format mermaid --tz America/New_York
 ```
 
+Diff scheduled jobs across git branches/commits (including monthly run-count deltas & newly introduced diagnostics) or audit total execution volume:
+
+```bash
+npx @dankomaster/cronvet diff main --format markdown
+npx @dankomaster/cronvet budget . --tz America/New_York
+```
+
+Run `cronvet` as a **zero-dependency stdio MCP server** so AI coding agents can call `cronvet_check`, `cronvet_explain`, `cronvet_convert`, `cronvet_window`, `cronvet_stagger`, `cronvet_budget`, and `cronvet_diff`:
+
+```bash
+npx @dankomaster/cronvet mcp
+```
+
 ### 4. Explain any cron expression & preview upcoming runs
 
 ```bash
