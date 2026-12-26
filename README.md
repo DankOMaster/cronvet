@@ -7,7 +7,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, and **Terraform**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, and **Celery Beat**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -98,6 +98,7 @@ expectCron('15 6 * * 1-5')
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
 | **Serverless Framework** | `serverless.yml`, `serverless.yaml` | UTC. Reads literal AWS `cron(...)` schedules in function events, either directly or under `schedule.rate`. |
 | **AWS EventBridge** | `template.yaml`, `template.yml` | SAM `Schedule` and EventBridge rules use UTC. SAM `ScheduleV2` and Scheduler schedules honor `ScheduleExpressionTimezone`. |
+| **Celery Beat** | `**/*.py` | Literal `crontab(...)` keyword arguments and same-file `app.conf.timezone` (defaults to UTC). |
 | **HashiCorp Nomad** | `*.nomad`, `*.nomad.hcl` | Reads literal `periodic.cron` / `periodic.crons` and optional `time_zone` (defaults to UTC). |
 | **Terraform** | `*.tf` (`google_cloud_scheduler_job`, `aws_cloudwatch_event_rule`) | Google Cloud Scheduler uses 5-field POSIX cron and honors literal `time_zone` (defaults to UTC); CloudWatch rules run in UTC. |
 
@@ -107,7 +108,9 @@ Nomad extraction supports literal schedules in job-level `periodic` blocks. Comp
 
 For Terraform, the extractor only reads directly assigned quoted schedules and time zones; computed values, templates, heredocs and unknown time zones are skipped. CloudWatch cron expressions are normalized using the same rules as EventBridge. Cron aliases and Google Cloud Scheduler’s alternative groc formats are not supported. The `.terraform` module/provider cache is skipped during directory scanning.
 
-Want to add Fly.io, systemd timers, or Celery Beat? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+Celery Beat extraction recognizes bare `crontab(...)` and `celery.schedules.crontab(...)` calls with literal decimal integer or string keyword arguments, defaulting omitted fields to `*`. Named weekdays/months are normalized to numbers (Sunday = 0); wrapping ranges are expanded to equivalent lists. Since Celery requires both day-of-month and day-of-week matches while POSIX cron uses OR when both are restricted, schedules with both restrictive fields are skipped rather than misrepresented. A literal same-file `app.conf.timezone` assignment supplies the explicit zone; invalid, dynamic, or conflicting assignments are skipped. Without one, stock Celery's UTC default is assumed. This is static inventory, not Python execution or import/name/control-flow resolution: aliases, positional arguments, iterable values, computed arguments, other timezone configuration mechanisms, and custom scheduling behavior are not evaluated. Task identities are not resolved, so CV007 does not assume equal anonymous Celery schedules in the same file are duplicates; CV006 still reports coincident schedules.
+
+Want to add Fly.io, systemd timers? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
 ---
 

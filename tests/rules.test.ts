@@ -99,6 +99,22 @@ describe('cronvet lint rules (CV001–CV009)', () => {
     expect(res.diagnostics.some((d) => d.ruleId === 'CV007' && d.severity === 'warning')).toBe(true);
   });
 
+  it('CV007 skips missing Celery task identities only, retaining named duplicates and other platforms', () => {
+    const celery = { platform: 'celery-beat' as const, file: 'jobs.py' };
+    const diagnostics = lintJobs([
+      makeJob({ ...celery, line: 1 }),
+      makeJob({ ...celery, line: 2 }),
+      makeJob({ ...celery, line: 3, jobName: 'named' }),
+      makeJob({ ...celery, line: 4, jobName: 'named' }),
+      makeJob({ platform: 'generic', file: 'generic.yml', line: 5 }),
+      makeJob({ platform: 'generic', file: 'generic.yml', line: 6 }),
+    ]).diagnostics.filter((d) => d.ruleId === 'CV007');
+    expect(diagnostics.map((d) => ({ platform: d.platform, line: d.line }))).toEqual([
+      { platform: 'generic', line: 6 },
+      { platform: 'celery-beat', line: 4 },
+    ]);
+  });
+
   it('CV008 catches uneven wildcard minute steps (*/7, */45, */70) with firing values and divisor hints', () => {
     const step45 = lintJobs([makeJob({ expression: '*/45 * * * *' })]);
     const d45 = step45.diagnostics.find((d) => d.ruleId === 'CV008');

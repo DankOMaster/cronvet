@@ -16,6 +16,10 @@ export const duplicateScheduleRule: LintRule = {
     const seen = new Map<string, CronJobEntry>();
 
     for (const job of context.jobs) {
+      // Static Celery calls have no resolved task identity. Equal schedules in
+      // one Python file may belong to different tasks (CV006 still applies).
+      if (job.platform === 'celery-beat' && !job.jobName) continue;
+
       const parsed = context.parsedByJob.get(job);
       if (!parsed || !parsed.ok) continue;
 

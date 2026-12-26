@@ -584,6 +584,139 @@ describe('Nomad empty timezone', () => {
   });
 });
 
+describe('Celery Beat', () => {
+  it('extracts literal keyword fields in POSIX order with exact CRLF lines and explicit timezone', () => {
+    const py = [
+      'from celery.schedules import crontab',
+      'app.conf.beat_schedule = {',
+      '    "nightly-invoice-sync": {',
+      '        "task": "billing.tasks.sync_invoices",',
+      '        "schedule": crontab(hour=2, minute=30, day_of_week="mon-fri"),',
+      '    },',
+      '    "monthly": {"schedule": crontab(',
+      '        month_of_year="jan,jul",',
+      '        day_of_month=15, # comment',
+      '        hour=9,',
+      '    )},',
+      '}',
+      'app.conf.timezone = "America/New_York"',
+    ].join('\r\n');
+    expect(extractFromContent(py, 'jobs.py')).toEqual([
+      { expression: '30 2 * * 1-5', line: 5 },
+      { expression: '* 9 15 1,7 *', line: 7 },
+    ].map(job => ({ ...job, file: 'jobs.py', platform: 'celery-beat',
+      timeZone: 'America/New_York', timeZoneSource: 'explicit' })));
+  });
+
+  it('defaults omitted arguments and normalizes Celery names, ranges, steps and wrapping ranges', () => {
+    const py = [
+      'crontab()',
+      'crontab(minute="*/15", hour="0,8-17/2", day_of_week="wednesday,FRI")',
+      'celery.schedules.crontab(minute="50-10/10", day_of_week="fri-mon")',
+      'crontab(day_of_month=15, day_of_week="*/1")',
+      'crontab(day_of_month="1-31", day_of_week="sun")',
+    ].join('\n');
+    expect(extractFromContent(py, 'jobs.py')).toEqual([
+      '* * * * *', '*/15 0,8-17/2 * * 3,5', '50,0,10 * * * 5,6,0,1',
+      '* * 15 * *', '* * * * 0',
+    ].map((expression, i) => ({ expression, line: i + 1, file: 'jobs.py',
+      platform: 'celery-beat', timeZone: 'UTC', timeZoneSource: 'platform-default' })));
+    expect(extractFromContent(py, 'jobs.txt')).toEqual([]);
+  });
+
+  it('skips comments, strings, unrelated qualified names and nonliteral or unrepresentable calls', () => {
+    const py = [
+      '# crontab(minute=1)',
+      'doc = """',
+      'crontab(minute=2)',
+      'app.conf.timezone = "Invalid/Timezone"',
+      '"""',
+      'message = "crontab(minute=3)"',
+      'message = f"{x:#x} crontab(minute=4)"',
+      'message = f"{format("crontab(minute=5)")}"',
+      'def crontab(minute=6): pass',
+      'other.crontab(minute=7)',
+      'other.celery.schedules.crontab(minute=8)',
+      'crontab(minute="*/" + step)',
+      'crontab(minute=f"{step}")',
+      'crontab(minute=calculate(5))',
+      'crontab(minute=5, **kwargs)',
+      'crontab(minute=[5, 10])',
+      'crontab(5, 2)',
+      'crontab(minute=5, minute=6)',
+      'crontab(day_of_week=7)',
+      'crontab(day_of_month=15, day_of_week=1)',
+      'crontab(day_of_month=30, month_of_year=2)',
+      'crontab(hour=24)',
+      'crontab(minute="*/0")',
+      'crontab(minute="15/2")',
+      'crontab(minute=15, # valid',
+      '        hour=2,)',
+    ].join('\n');
+    expect(extractFromContent(py, 'jobs.py')).toMatchObject([{ expression: '15 2 * * *', line: 25 }]);
+  });
+
+  it('ignores comments ending in either quote without swallowing following schedules or timezone assignments', () => {
+    for (const quote of ['"', "'"]) {
+      const comment = `# app.conf.timezone = ${quote}Europe/Paris${quote}`;
+      expect(extractFromContent(comment + '\ncrontab(hour=2, minute=30)', 'jobs.py')).toMatchObject([
+        { expression: '30 2 * * *', line: 2, timeZone: 'UTC', timeZoneSource: 'platform-default' },
+      ]);
+      const py = [
+        comment,
+        `app.conf.timezone = "America/New_York" # ignored ${quote}Europe/Paris${quote}`,
+        `crontab(hour=2, # ignored ${quote}text${quote}`,
+        '        minute=30)',
+      ].join('\r\n');
+      expect(extractFromContent(py, 'jobs.py')).toMatchObject([
+        { expression: '30 2 * * *', line: 3, timeZone: 'America/New_York', timeZoneSource: 'explicit' },
+      ]);
+    }
+  });
+
+  it('keeps collision diagnostics without assuming anonymous Celery tasks are duplicates', () => {
+    const py = [
+      'app.conf.beat_schedule = {',
+      '  "first": {"task": "app.first", "schedule": crontab(hour=2, minute=30)},',
+      '  "second": {"task": "app.second", "schedule": crontab(hour=2, minute=30)},',
+      '}',
+    ].join('\n');
+    const jobs = extractFromContent(py, 'jobs.py');
+    expect(jobs).toHaveLength(2);
+    const diagnostics = lintJobs(jobs, { year: 2026 }).diagnostics;
+    expect(diagnostics).toContainEqual(expect.objectContaining({ ruleId: 'CV006', severity: 'warning' }));
+    expect(diagnostics).not.toContainEqual(expect.objectContaining({ ruleId: 'CV007' }));
+  });
+
+  it('skips unknown explicit timezone assignments instead of assuming UTC', () => {
+    for (const setting of [
+      'app.conf.timezone = os.getenv("TZ")',
+      'app.conf.timezone = "Invalid/Timezone"',
+      'app.conf.timezone = "America/" + region',
+      'app.conf.timezone = "UTC"\napp.conf.timezone = "Europe/London"',
+      'app.conf.timezone = f"{zone}"',
+    ]) {
+      expect(extractFromContent(setting + '\ncrontab(hour=2)', 'jobs.py')).toEqual([]);
+    }
+  });
+
+  it('uses explicit timezone for CV004 and default UTC for report and local drift audit', () => {
+    const options = { year: 2026, timeZone: 'America/New_York' };
+    const local = extractFromContent('app.conf.timezone = "America/New_York"\ncrontab(hour=2, minute=30)', 'local.py');
+    const result = lintJobs(local, options);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      ruleId: 'CV004', severity: 'warning', line: 2, message: expect.stringContaining('spring-forward'),
+    }));
+    const utc = extractFromContent('crontab(hour=2, minute=30)', 'utc.py');
+    const utcResult = lintJobs(utc, options);
+    expect(utcResult.diagnostics).toContainEqual(expect.objectContaining({
+      ruleId: 'CV004', severity: 'info', message: expect.stringContaining('defaults to UTC'),
+    }));
+    expect(utcResult.diagnostics).not.toContainEqual(expect.objectContaining({ ruleId: 'CV004', severity: 'warning' }));
+    expect(buildReportData(utcResult, options).jobs).toMatchObject([{ timeZone: 'UTC', dstIssues: [] }]);
+  });
+});
+
 describe('Serverless Framework', () => {
   it('extracts shorthand and object schedules with their function names and source lines', () => {
     const yaml = [
