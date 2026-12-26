@@ -58,6 +58,7 @@ export type Platform =
   | 'nomad'
   | 'terraform'
   | 'node-cron'
+  | 'systemd'
   | 'generic';
 
 export interface CronJobEntry {

@@ -164,11 +164,11 @@ export function buildReportData(
           parsed.cron.hour.values.length > 6 && parsed.cron.minute.values.length > 4;
         if (!isTooFrequent) {
           const label = job.jobName
-            ? `${job.jobName} (${job.file}:${job.line})`
+            ? `${job.jobName} (${job.file}${job.platform === 'systemd' ? '' : `:${job.line}`})`
             : `${job.file}:${job.line}`;
           for (const slot of rawSlots) {
             const arr = slotBuckets.get(slot) ?? [];
-            arr.push(label);
+            if (job.platform !== 'systemd' || !arr.includes(label)) arr.push(label);
             slotBuckets.set(slot, arr);
           }
         }
@@ -188,7 +188,7 @@ export function buildReportData(
       jobName: job.jobName ?? `${job.file}:${job.line}`,
       expression: job.expression,
       meaning: explainCron(job.expression),
-      timeZone: job.platform === 'node-cron' ? effectiveTz : job.timeZone ?? 'UTC (inferred)',
+      timeZone: (job.platform === 'node-cron' || job.platform === 'systemd') ? effectiveTz : job.timeZone ?? 'UTC (inferred)',
       valid: parsed.ok,
       slots24h,
       nextRun,
