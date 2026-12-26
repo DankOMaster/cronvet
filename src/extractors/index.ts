@@ -11,6 +11,7 @@ import { githubActionsExtractor } from './github-actions.js';
 import { gitlabCiExtractor } from './gitlab-ci.js';
 import { kubernetesExtractor } from './kubernetes.js';
 import { netlifyExtractor } from './netlify.js';
+import { nodeCronExtractor } from './node-cron.js';
 import { nomadExtractor } from './nomad.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
@@ -26,6 +27,7 @@ export { githubActionsExtractor } from './github-actions.js';
 export { gitlabCiExtractor } from './gitlab-ci.js';
 export { kubernetesExtractor } from './kubernetes.js';
 export { netlifyExtractor } from './netlify.js';
+export { nodeCronExtractor } from './node-cron.js';
 export { nomadExtractor } from './nomad.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
@@ -48,6 +50,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   celeryBeatExtractor,
   serverlessExtractor,
   terraformExtractor,
+  nodeCronExtractor,
 ];
 
 const IGNORED_DIRS = new Set([

@@ -779,3 +779,140 @@ describe('Serverless Framework', () => {
     expect(extractFromContent(yaml, 'serverless.yml')).toEqual([]);
   });
 });
+
+describe('nodeCronExtractor', () => {
+  it('extracts literal node-cron and Croner calls with exact call lines and scoped timezone', () => {
+    const source = [
+      "import cron from 'node-cron';",
+      "import { Cron } from 'croner';",
+      "cron.schedule('30 2 * * *', () => {",
+      "  consume({ timezone: 'Asia/Karachi' });",
+      "}, { timezone: 'America/New_York' });",
+      "new Cron('0 30 1 * * *', {timezone: 'Europe/Berlin'}, () => {});",
+      "cron.schedule(\"0 12 * * *\", callback);",
+      "new Cron('@daily', () => {});",
+    ].join('\r\n');
+    expect(extractFromContent(source, 'src/jobs.ts')).toEqual([
+      {expression: '30 2 * * *', line: 3, platform: 'node-cron', file: 'src/jobs.ts', timeZone: 'America/New_York', timeZoneSource: 'explicit'},
+      {expression: '0 30 1 * * *', line: 6, platform: 'node-cron', file: 'src/jobs.ts', timeZone: 'Europe/Berlin', timeZoneSource: 'explicit'},
+      {expression: '0 12 * * *', line: 7, platform: 'node-cron', file: 'src/jobs.ts', timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '@daily', line: 8, platform: 'node-cron', file: 'src/jobs.ts', timeZone: undefined, timeZoneSource: 'inferred'},
+    ]);
+    for (const file of ['src/jobs.js', 'src/jobs.mjs', 'src/jobs.mts']) expect(extractFromContent(source, file)).toHaveLength(4);
+  });
+
+  it('ignores tests, declarations and non-JS/TS files', () => {
+    const source = `cron.schedule('0 12 * * *', task);`;
+    const conventional = ['test-billing', 'billing-test', 'billing_test']
+      .flatMap((name) => ['js', 'ts', 'mjs', 'mts'].map((extension) => `src/${name}.${extension}`));
+    for (const file of ['src/jobs.test.ts', 'src/jobs.spec.mjs', 'tests/jobs.ts', 'src/__tests__/jobs.js', 'test.ts', 'spec.js', 'src/jobs.d.ts', 'types.d.mts', 'src/jobs.tsx', 'jobs.txt', ...conventional]) {
+      expect(extractFromContent(source, file)).toEqual([]);
+    }
+  });
+
+  it('ignores comments, strings, template text and regex decoys without losing later calls', () => {
+    const source = [
+      "// cron.schedule('0 1 * * *', task);",
+      "/* new Cron('0 2 * * *'); */",
+      `const str = "cron.schedule('0 3 * * *', task)";`,
+      "const template = `new Cron('0 4 * * *') ${`cron.schedule('0 5 * * *', task)`}`;",
+      "const re = /cron.schedule('0 6 . . .', task)/;",
+      "if (ready) /new Cron('0 7 . . .')/.test(text);",
+      "obj.cron.schedule('0 8 * * *', task);",
+      "if (ready) {} /new Cron('0 8 . . .')/.test(text);",
+      "const ratio = total / 2;",
+      "cron /* context */ . schedule('0 9 * * *', task);",
+    ].join('\n');
+    expect(extractFromContent(source, 'jobs.js')).toMatchObject([{expression: '0 9 * * *', line: 10}]);
+  });
+
+  it('skips computed expressions, template patterns, unknown timezones and indirect options', () => {
+    const source = [
+      "cron.schedule(pattern, task);",
+      "cron.schedule('0 1 * * *' + suffix, task);",
+      "cron.schedule(`0 2 * * *`, task);",
+      "cron.schedule('0 3 * * *', task, { timezone: zone });",
+      "cron.schedule('0 4 * * *', task, { timezone: 'Mars/Olympus' });",
+      "cron.schedule('0 5 * * *', task, { timezone: 'Asia/Karachi', ...options });",
+      "cron.schedule('0 6 * * *', task, { ['timezone']: 'UTC' });",
+      "cron.schedule('0 7 * * *', task, opts);",
+      "new Cron('0 8 * * *', buildOptions(() => {}));",
+      "new Cron('0 9 * * *', { timezone: 'UTC' }, callback);",
+      "cron.schedule('0 10 * * *', () => { const nested = {timezone: 'UTC'}; });",
+      "cron.schedule('0 11 * * *', task, { nested: { timezone: 'UTC' } });",
+    ].join('\n');
+    const jobs = extractFromContent(source, 'jobs.ts');
+    expect(jobs.map((job) => [job.expression, job.timeZone, job.timeZoneSource])).toEqual([
+      ['0 9 * * *', 'UTC', 'explicit'], ['0 10 * * *', undefined, 'inferred'], ['0 11 * * *', undefined, 'inferred'],
+    ]);
+  });
+
+  it('avoids incompatible runtime dialects and keeps ordinary invalid cron for CV001', () => {
+    const source = [
+      "new Cron('2027-01-01T00:00:00');",
+      "new Cron('0 0 0 1 1 * 2027');",
+      "new Cron('*/30 * * * * *');",
+      "new Cron('0 0 * * *', { utcOffset: 360 });",
+      "new Cron('0 0 1 * 1', { domAndDow: true });",
+      "cron.schedule('0 0 1 * 1', task);",
+      "cron.schedule('0 0 L * *', task);",
+      "cron.schedule('0 22-2 * * *', task);",
+      "new Cron('0 0 1 * 1');",
+      "cron.schedule('99 2 * * *', task);",
+      "cron.schedule('0 0 LW * *', task);",
+      "new Cron('0 0 LW * *');",
+      "new Cron('0 0 0 LW,15 * *');",
+    ].join('\n');
+    const jobs = extractFromContent(source, 'jobs.ts');
+    expect(jobs.map((job) => job.expression)).toEqual(['0 0 1 * 1', '99 2 * * *']);
+    expect(lintJobs(jobs, {year: 2026}).diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ruleId: 'CV003', line: 9}), expect.objectContaining({ruleId: 'CV001', line: 10}),
+    ]));
+  });
+
+  it('groups inferred Node schedules in the audit timezone, not UTC', () => {
+    const source = [
+      "cron.schedule('0 2 * * *', task);",
+      "new Cron('0 2 * * *', {timezone: 'UTC'});",
+      "new Cron('0 2 * * *', {timezone: 'Europe/Berlin'});",
+    ].join('\n');
+    const jobs = extractFromContent(source, 'src/jobs.ts');
+    const audit = {year: 2026, timeZone: 'Europe/Berlin'};
+    expect(lintJobs(jobs.slice(0, 2), audit).diagnostics.filter((d) => d.ruleId === 'CV006')).toEqual([]);
+    expect(lintJobs([jobs[0]!, jobs[2]!], audit).diagnostics.filter((d) => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('02:00 Europe/Berlin')}),
+    ]);
+    expect(lintJobs(jobs.slice(0, 2), {year: 2026}).diagnostics.filter((d) => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('02:00 UTC')}),
+    ]);
+  });
+
+  it('does not flag equal schedules for unknown Node callback targets as duplicates', () => {
+    const source = [
+      "cron.schedule('0 2 * * *', chargeAccounts);",
+      "new Cron('0 2 * * *', () => sendReminders());",
+    ].join('\n');
+    const jobs = extractFromContent(source, 'src/jobs.ts');
+    expect(jobs).toHaveLength(2);
+    const diagnostics = lintJobs(jobs).diagnostics;
+    expect(diagnostics.filter((d) => d.ruleId === 'CV007')).toEqual([]);
+    expect(diagnostics.filter((d) => d.ruleId === 'CV006')).toHaveLength(1);
+  });
+
+  it('uses explicit and audit timezones for wall-clock hazards without promising runtime behavior', () => {
+    const source = [
+      "cron.schedule('30 2 * * *', task, { timezone: 'America/New_York' });",
+      "new Cron('30 1 * * *', { timezone: 'America/New_York' });",
+      "cron.schedule('30 2 * * *', task);",
+    ].join('\n');
+    const jobs = extractFromContent(source, 'jobs.ts');
+    const options = {year: 2026, timeZone: 'Europe/Berlin'};
+    const result = lintJobs(jobs, options);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'CV004')).toEqual(expect.arrayContaining([
+      expect.objectContaining({line: 1, message: expect.stringContaining('spring-forward gap in America/New_York')}),
+      expect.objectContaining({line: 2, message: expect.stringContaining('fall-back overlap in America/New_York')}),
+      expect.objectContaining({line: 3, message: expect.stringContaining('spring-forward gap in Europe/Berlin')}),
+    ]));
+    expect(buildReportData(result, options).jobs.map((job) => job.timeZone)).toEqual(['America/New_York', 'America/New_York', 'Europe/Berlin']);
+  });
+});

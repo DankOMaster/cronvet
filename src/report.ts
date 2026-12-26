@@ -188,7 +188,7 @@ export function buildReportData(
       jobName: job.jobName ?? `${job.file}:${job.line}`,
       expression: job.expression,
       meaning: explainCron(job.expression),
-      timeZone: job.timeZone ?? 'UTC (inferred)',
+      timeZone: job.platform === 'node-cron' ? effectiveTz : job.timeZone ?? 'UTC (inferred)',
       valid: parsed.ok,
       slots24h,
       nextRun,
