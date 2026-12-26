@@ -5,8 +5,12 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  analyzeWindow,
+  applyStaggerPlan,
   checkProject,
+  convertCron,
   explainCron,
+  exportSchedules,
   findDstIssues,
   formatSarif,
   formatZonedDate,
@@ -15,9 +19,19 @@ import {
   isValidTimeZone,
   loadProjectConfig,
   parseCron,
+  parseWindowTimestamp,
   scanDirectory,
+  suggestStaggeredSchedules,
+  VALID_CONVERT_TARGETS,
+  VALID_EXPORT_FORMATS,
 } from './index.js';
-import type { CronvetConfig } from './index.js';
+import type {
+  ConvertTarget,
+  CronvetConfig,
+  ExportFormat,
+  StaggerPlan,
+  WindowAnalysisResult,
+} from './index.js';
 import type { CheckResult, LintDiagnostic } from './types.js';
 
 type FailOnLevel = 'error' | 'warning' | 'info' | 'none';
@@ -36,7 +50,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | boolean> = {};
 
-  const booleanFlags = new Set(['strict', 'force', 'help', 'h', 'version', 'v', 'no-color']);
+  const booleanFlags = new Set(['strict', 'force', 'apply', 'help', 'h', 'version', 'v', 'no-color']);
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -210,12 +224,115 @@ export function formatListPretty(entries: ListedSchedule[], filesScanned: number
   return lines.join('\n').trimEnd();
 }
 
+export function formatWindowMarkdown(result: WindowAnalysisResult): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Maintenance Window Impact');
+  lines.push('');
+  lines.push(
+    `- **Window (UTC):** \`${result.startUtc}\` → \`${result.endUtc}\` · **Display TZ:** ${result.displayTimeZone} · **Affected jobs:** ${result.affectedJobCount}/${result.totalJobsScanned} · **Total firings:** ${result.totalFirings}${result.truncated ? '+' : ''}`,
+  );
+  lines.push('');
+  if (result.firings.length === 0) {
+    lines.push('No scheduled jobs fire during this window.');
+    return lines.join('\n');
+  }
+  lines.push('| Time | Platform | Location | Expression | Meaning |');
+  lines.push('| :--- | :--- | :--- | :--- | :--- |');
+  for (const f of result.firings) {
+    const plat = f.jobName
+      ? `${escapeMarkdownCell(f.platform)} (${escapeMarkdownCell(f.jobName)})`
+      : escapeMarkdownCell(f.platform);
+    const loc = `\`${escapeMarkdownCell(`${f.file}:${f.line}`)}\``;
+    lines.push(
+      `| ${escapeMarkdownCell(f.displayTime)} | ${plat} | ${loc} | \`${escapeMarkdownCell(f.expression)}\` | ${escapeMarkdownCell(f.meaning)} |`,
+    );
+  }
+  return lines.join('\n');
+}
+
+export function formatWindowPretty(result: WindowAnalysisResult, useColor: boolean): string {
+  const c = (code: string, text: string): string =>
+    useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const lines: string[] = [];
+  lines.push(
+    `Window: ${result.startUtc} -> ${result.endUtc} (display TZ: ${result.displayTimeZone})`,
+  );
+  lines.push(
+    `Scanned ${result.totalJobsScanned} schedule(s): ${result.affectedJobCount} job(s) fire (${result.totalFirings}${result.truncated ? '+' : ''} total run(s)).`,
+  );
+  if (result.firings.length === 0) {
+    lines.push(c('32', '✓ Clear window — no scheduled jobs fire during this period.'));
+    return lines.join('\n');
+  }
+  lines.push('');
+  for (const f of result.firings) {
+    const loc = c('1', `${f.file}:${f.line}`);
+    const meta = f.jobName ? ` (${f.platform} · ${f.jobName})` : ` (${f.platform})`;
+    lines.push(`  ${c('36', f.displayTime)}  ${loc}${c('90', meta)}  [${f.expression}]`);
+  }
+  return lines.join('\n');
+}
+
+export function formatStaggerMarkdown(plan: StaggerPlan): string {
+  const lines: string[] = [];
+  lines.push('## cronvet Collision Stagger Plan');
+  lines.push('');
+  lines.push(
+    `- **Collision groups:** ${plan.collisionGroupCount} · **Suggested edits:** ${plan.suggestions.length} · **Manual review:** ${plan.skipped.length}`,
+  );
+  lines.push('');
+  if (plan.suggestions.length === 0 && plan.skipped.length === 0) {
+    lines.push('No thundering-herd collisions found.');
+    return lines.join('\n');
+  }
+  if (plan.suggestions.length > 0) {
+    lines.push('| Location | Platform | Current | Suggested | Reason |');
+    lines.push('| :--- | :--- | :--- | :--- | :--- |');
+    for (const s of plan.suggestions) {
+      const loc = `\`${escapeMarkdownCell(`${s.file}:${s.line}`)}\``;
+      lines.push(
+        `| ${loc} | ${escapeMarkdownCell(s.platform)} | \`${escapeMarkdownCell(s.currentExpression)}\` | \`${escapeMarkdownCell(s.suggestedExpression)}\` | ${escapeMarkdownCell(s.reason)} |`,
+      );
+    }
+  }
+  return lines.join('\n');
+}
+
+export function formatStaggerPretty(plan: StaggerPlan, useColor: boolean): string {
+  const c = (code: string, text: string): string =>
+    useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const lines: string[] = [];
+  if (plan.collisionGroupCount === 0) {
+    lines.push(c('32', '✓ No thundering-herd collisions found. Nothing to stagger.'));
+    return lines.join('\n');
+  }
+  lines.push(
+    `Found ${plan.collisionGroupCount} collision group(s): ${plan.suggestions.length} stagger suggestion(s), ${plan.skipped.length} skipped.`,
+  );
+  lines.push('');
+  for (const s of plan.suggestions) {
+    const loc = c('1', `${s.file}:${s.line}`);
+    lines.push(`${loc} ${c('90', `(${s.platform})`)}`);
+    lines.push(`  ${c('33', s.currentExpression)}  ->  ${c('32', s.suggestedExpression)}  (${s.suggestedMeaning})`);
+    lines.push(`  ${c('90', s.reason)}`);
+    lines.push('');
+  }
+  for (const sk of plan.skipped) {
+    lines.push(`${c('33', 'SKIP')} ${sk.file}:${sk.line} [${sk.expression}] — ${sk.reason}`);
+  }
+  return lines.join('\n').trimEnd();
+}
+
 function getHelpText(): string {
-  return `cronvet v${pkg.version} — Cross-platform cron linter & DST simulator
+  return `cronvet v${pkg.version} — Cross-platform cron linter, DST simulator & schedule toolkit
 
 Usage:
   cronvet check [dir] [options]       Scan a repo for cron bugs, DST hazards & collisions
   cronvet list [dir] [options]        List all discovered schedules with next run & meaning
+  cronvet window [dir] [options]      List every job firing during a maintenance/ops window
+  cronvet stagger [dir] [options]     De-collide thundering-herd schedules (preview or --apply)
+  cronvet convert "<expr>" --to <dst> Convert a cron expression between platform dialects
+  cronvet export [dir] [options]      Export repo schedules to .ics calendar, .csv, or Mermaid
   cronvet init [dir] [options]        Create a .cronvetrc.json config in a repository
   cronvet report [dir] [options]      Generate an interactive HTML timeline & DST report
   cronvet explain "<expr>" [options]  Explain a cron expression, next runs & DST impact
@@ -233,6 +350,32 @@ Options (list):
   --tz <IANA>           Display next runs in a timezone (default: config or UTC)
   --format <fmt>        Output format: pretty (default), json, markdown
   --platform <ids>      Filter by comma-separated platform IDs (e.g. github-actions,crontab)
+
+Options (window):
+  --from <ISO>          Window start timestamp (required, e.g. 2026-03-08T01:00Z)
+  --to <ISO>            Window end timestamp (required, e.g. 2026-03-08T05:00Z)
+  --tz <IANA>           Display & fallback timezone (default: config or UTC)
+  --platform <ids>      Filter by comma-separated platform IDs
+  --format <fmt>        Output format: pretty (default), json, markdown
+
+Options (stagger):
+  --tz <IANA>           Audit timezone for DST-safe staggering (default: config or UTC)
+  --year <YYYY>         Year for DST transition checks (default: current UTC year)
+  --step <minutes>      Minute spacing between staggered jobs (default: 7)
+  --format <fmt>        Output format: pretty (default), json, markdown
+  --apply               Apply unambiguous stagger edits to files in-place
+
+Options (convert):
+  --to <target>         Target dialect: posix, github-actions, aws-eventbridge, quartz, celery-beat, nomad
+  --format <fmt>        Output format: pretty (default), json
+
+Options (export):
+  --format <fmt>        Export format: ics (default), csv, mermaid
+  --from <ISO>          Start timestamp for ics/csv range (default: now)
+  --days <N>            Number of days to export for ics/csv (default: 7)
+  --tz <IANA>           Display & fallback timezone (default: config or UTC)
+  --platform <ids>      Filter by comma-separated platform IDs
+  --out <file>          Write output to a file instead of stdout
 
 Options (init):
   --tz <IANA>           Default IANA timezone for .cronvetrc.json (default: detected or UTC)
@@ -573,6 +716,238 @@ export function runCli(
       for (const r of runs) {
         io.stdout(`  - ${formatZonedDate(r, tz)}`);
       }
+    }
+    return 0;
+  }
+
+  if (command === 'window') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const rawFrom = typeof flags.from === 'string' ? flags.from : undefined;
+    const rawTo = typeof flags.to === 'string' ? flags.to : undefined;
+
+    if (!rawFrom || !rawTo) {
+      io.stderr(
+        'Error: Both --from and --to timestamps are required. Usage: cronvet window . --from 2026-03-08T01:00Z --to 2026-03-08T05:00Z',
+      );
+      return 2;
+    }
+
+    const start = parseWindowTimestamp(rawFrom);
+    if (!start) {
+      io.stderr(`Error: Invalid --from timestamp "${rawFrom}". Expected ISO-8601 format (e.g. 2026-03-08T01:00Z).`);
+      return 2;
+    }
+    const end = parseWindowTimestamp(rawTo);
+    if (!end) {
+      io.stderr(`Error: Invalid --to timestamp "${rawTo}". Expected ISO-8601 format (e.g. 2026-03-08T05:00Z).`);
+      return 2;
+    }
+    if (start.getTime() > end.getTime()) {
+      io.stderr('Error: --from timestamp must be earlier than or equal to --to.');
+      return 2;
+    }
+
+    let projectConfig: CronvetConfig;
+    try {
+      projectConfig = loadProjectConfig(targetDir).config;
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    const platformFilter =
+      typeof flags.platform === 'string'
+        ? new Set(
+            flags.platform
+              .split(',')
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean),
+          )
+        : null;
+
+    const scan = scanDirectory(targetDir, undefined, projectConfig.exclude ?? []);
+    const filteredJobs = platformFilter
+      ? scan.jobs.filter((j) => platformFilter.has(j.platform.toLowerCase()))
+      : scan.jobs;
+    const displayTz = tzFlag ?? projectConfig.timeZone ?? 'UTC';
+    const result = analyzeWindow(filteredJobs, { start, end, timeZone: displayTz });
+
+    if (format === 'json') {
+      io.stdout(JSON.stringify(result, null, 2));
+    } else if (format === 'markdown') {
+      io.stdout(formatWindowMarkdown(result));
+    } else if (format === 'pretty') {
+      const useColor = Boolean(io.isTty) && !flags['no-color'];
+      io.stdout(formatWindowPretty(result, useColor));
+    } else {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or markdown.`);
+      return 2;
+    }
+    return 0;
+  }
+
+  if (command === 'convert') {
+    const expr = positionals[0];
+    if (!expr) {
+      io.stderr('Error: Missing cron expression. Usage: cronvet convert "0 9 * * 1-5" --to aws-eventbridge');
+      return 2;
+    }
+    const rawTarget = typeof flags.to === 'string' ? flags.to.toLowerCase() : '';
+    if (!VALID_CONVERT_TARGETS.includes(rawTarget as ConvertTarget)) {
+      io.stderr(
+        `Error: Missing or unsupported --to target "${rawTarget}". Expected one of: ${VALID_CONVERT_TARGETS.join(', ')}.`,
+      );
+      return 2;
+    }
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const converted = convertCron(expr, rawTarget as ConvertTarget);
+
+    if (format === 'json') {
+      io.stdout(JSON.stringify(converted, null, 2));
+      return converted.ok ? 0 : 1;
+    }
+    if (format !== 'pretty') {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty or json.`);
+      return 2;
+    }
+    if (!converted.ok) {
+      io.stderr(`Conversion failed: ${converted.error}`);
+      return 1;
+    }
+
+    io.stdout(`Source  : ${converted.source}`);
+    io.stdout(`Target  : ${converted.target}`);
+    io.stdout(`Output  : ${converted.output}`);
+    io.stdout(`Meaning : ${converted.meaning}`);
+    for (const w of converted.warnings) {
+      io.stdout(`Note    : ${w}`);
+    }
+    return 0;
+  }
+
+  if (command === 'stagger') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'pretty';
+    const stepMinutes =
+      typeof flags.step === 'string' ? Number.parseInt(flags.step, 10) : 7;
+    if (Number.isNaN(stepMinutes) || stepMinutes < 1 || stepMinutes > 30) {
+      io.stderr(`Error: Invalid --step "${String(flags.step)}". Expected an integer between 1 and 30.`);
+      return 2;
+    }
+
+    let projectConfig: CronvetConfig;
+    try {
+      projectConfig = loadProjectConfig(targetDir).config;
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    const scan = scanDirectory(targetDir, undefined, projectConfig.exclude ?? []);
+    const auditTz = tzFlag ?? projectConfig.timeZone;
+    const plan = suggestStaggeredSchedules(scan.jobs, {
+      timeZone: auditTz,
+      year: yearFlag,
+      stepMinutes,
+    });
+
+    const applyResult = flags.apply ? applyStaggerPlan(targetDir, plan) : null;
+
+    if (format === 'json') {
+      io.stdout(
+        JSON.stringify(
+          applyResult ? { ...plan, applied: applyResult.applied, failed: applyResult.failed } : plan,
+          null,
+          2,
+        ),
+      );
+    } else if (format === 'markdown') {
+      io.stdout(formatStaggerMarkdown(plan));
+    } else if (format === 'pretty') {
+      const useColor = Boolean(io.isTty) && !flags['no-color'];
+      io.stdout(formatStaggerPretty(plan, useColor));
+      if (applyResult) {
+        io.stdout('');
+        io.stdout(
+          `Applied ${applyResult.applied.length} edit(s)${applyResult.failed.length > 0 ? `, ${applyResult.failed.length} failed` : ''}.`,
+        );
+        for (const fail of applyResult.failed) {
+          io.stderr(`Could not apply ${fail.suggestion.file}:${fail.suggestion.line}: ${fail.reason}`);
+        }
+      }
+    } else {
+      io.stderr(`Error: Unknown --format "${format}". Expected pretty, json, or markdown.`);
+      return 2;
+    }
+    return applyResult && applyResult.failed.length > 0 ? 1 : 0;
+  }
+
+  if (command === 'export') {
+    const targetDir = resolve(positionals[0] ?? '.');
+    const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : 'ics';
+    if (!VALID_EXPORT_FORMATS.includes(format as ExportFormat)) {
+      io.stderr(
+        `Error: Unknown --format "${format}". Expected one of: ${VALID_EXPORT_FORMATS.join(', ')}.`,
+      );
+      return 2;
+    }
+
+    let fromDate: Date | undefined;
+    if (typeof flags.from === 'string') {
+      const parsedFrom = parseWindowTimestamp(flags.from);
+      if (!parsedFrom) {
+        io.stderr(`Error: Invalid --from timestamp "${flags.from}". Expected ISO-8601 format.`);
+        return 2;
+      }
+      fromDate = parsedFrom;
+    }
+
+    const days = typeof flags.days === 'string' ? Number.parseInt(flags.days, 10) : 7;
+    if (Number.isNaN(days) || days < 1 || days > 365) {
+      io.stderr(`Error: Invalid --days "${String(flags.days)}". Expected an integer between 1 and 365.`);
+      return 2;
+    }
+
+    let projectConfig: CronvetConfig;
+    try {
+      projectConfig = loadProjectConfig(targetDir).config;
+    } catch (err) {
+      io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+
+    const platformFilter =
+      typeof flags.platform === 'string'
+        ? new Set(
+            flags.platform
+              .split(',')
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean),
+          )
+        : null;
+
+    const scan = scanDirectory(targetDir, undefined, projectConfig.exclude ?? []);
+    const filteredJobs = platformFilter
+      ? scan.jobs.filter((j) => platformFilter.has(j.platform.toLowerCase()))
+      : scan.jobs;
+    const displayTz = tzFlag ?? projectConfig.timeZone ?? 'UTC';
+    const exported = exportSchedules(filteredJobs, {
+      format: format as ExportFormat,
+      from: fromDate,
+      days,
+      timeZone: displayTz,
+    });
+
+    if (typeof flags.out === 'string') {
+      const outPath = resolve(flags.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, exported.content, 'utf8');
+      io.stdout(
+        `cronvet exported ${exported.eventCount} ${exported.format} entry(s) from ${exported.jobCount} schedule(s) to ${outPath}.`,
+      );
+    } else {
+      io.stdout(exported.content.trimEnd());
     }
     return 0;
   }

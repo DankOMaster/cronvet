@@ -6,6 +6,10 @@ import type { CheckOptions, CheckResult, CronJobEntry } from './types.js';
 
 export { CONFIG_FILENAMES, loadProjectConfig, matchesExcludePattern } from './config.js';
 export type { CronvetConfig } from './config.js';
+export { convertCron, VALID_CONVERT_TARGETS } from './convert.js';
+export type { ConvertResult, ConvertTarget } from './convert.js';
+export { exportSchedules, VALID_EXPORT_FORMATS } from './export.js';
+export type { ExportFormat, ExportSchedulesOptions, ExportSchedulesResult } from './export.js';
 export { BUILTIN_EXTRACTORS, extractFromContent, scanDirectory } from './extractors/index.js';
 export { CRON_ALIASES, explainCron, matchesDateParts, parseCron } from './parser.js';
 export { buildReportData, generateHtmlReport } from './report.js';
@@ -23,6 +27,14 @@ export {
   getZonedParts,
   isValidTimeZone,
 } from './simulator.js';
+export { applyStaggerPlan, suggestStaggeredSchedules } from './stagger.js';
+export type {
+  ApplyStaggerResult,
+  StaggerOptions,
+  StaggerPlan,
+  StaggerSkipped,
+  StaggerSuggestion,
+} from './stagger.js';
 export {
   applyInlineSuppressions,
   getInlineIgnoredRules,
@@ -30,6 +42,20 @@ export {
 } from './suppression.js';
 export { CronAssertionError, expectCron } from './test-helper.js';
 export type { CronExpectation } from './test-helper.js';
+export {
+  analyzeWindow,
+  getRunsInRange,
+  parseWindowTimestamp,
+  resolveJobTimeZone,
+} from './window.js';
+export type {
+  RunsInRangeOptions,
+  RunsInRangeResult,
+  WindowAnalysisOptions,
+  WindowAnalysisResult,
+  WindowFiring,
+  WindowJobSummary,
+} from './window.js';
 export type * from './types.js';
 
 /**

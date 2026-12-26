@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](./package.json)
 
-**Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
+**Cross-platform cron & scheduled-job toolkit — linter, DST & maintenance-window simulator, dialect converter, collision staggerer, calendar exporter, and test helper.**
 
-Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, and **Celery Beat**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, **Celery Beat**, and **Node.js (`node-cron` / `Croner`)**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -57,14 +57,43 @@ npx @dankomaster/cronvet report . --tz America/New_York --out cronvet-report.htm
 
 Produces a self-contained, offline HTML dashboard with a 24-hour firing timeline, thundering-herd collision density bars, platform filters, DST transition windows, and diagnostics ledger (light & dark themes).
 
-### 3. Explain any cron expression & preview upcoming runs
+### 3. Check maintenance windows, stagger collisions, convert dialects & export calendars
+
+Find every job across your entire repo that fires during a planned database or deploy maintenance window:
+
+```bash
+npx @dankomaster/cronvet window . --from 2026-03-08T01:00Z --to 2026-03-08T05:00Z --tz America/New_York
+```
+
+Automatically compute non-colliding, DST-safe staggered schedules for midnight thundering herds (preview or apply in-place):
+
+```bash
+npx @dankomaster/cronvet stagger . --tz America/New_York
+npx @dankomaster/cronvet stagger . --tz America/New_York --apply
+```
+
+Translate cron expressions safely between platforms (`posix`, `github-actions`, `aws-eventbridge`, `quartz`, `celery-beat`, `nomad`):
+
+```bash
+npx @dankomaster/cronvet convert "0 9 * * 1-5" --to aws-eventbridge
+npx @dankomaster/cronvet convert "cron(15 4 ? * 2-6 *)" --to celery-beat
+```
+
+Export all repo schedules into an `.ics` calendar (Google Calendar / Outlook), `.csv`, or a 24-hour Mermaid Gantt chart:
+
+```bash
+npx @dankomaster/cronvet export . --format ics --days 14 --out schedules.ics
+npx @dankomaster/cronvet export . --format mermaid --tz America/New_York
+```
+
+### 4. Explain any cron expression & preview upcoming runs
 
 ```bash
 npx @dankomaster/cronvet explain "30 2 * * *" --tz America/New_York --year 2026
 npx @dankomaster/cronvet next "0 9 * * 1-5" --tz Europe/London --count 5
 ```
 
-### 4. Assert cron invariants in Vitest / Jest / `node:test`
+### 5. Assert cron invariants in Vitest / Jest / `node:test`
 
 ```bash
 npm install --save-dev @dankomaster/cronvet

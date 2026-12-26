@@ -1,7 +1,7 @@
 {
   "name": "@dankomaster/cronvet",
-  "version": "0.6.0",
-  "description": "Cross-platform cron & scheduled-job linter, DST/collision simulator, and test helper for GitHub Actions, Vercel, Cloudflare Workers, and more.",
+  "version": "0.7.0",
+  "description": "Cross-platform cron & scheduled-job toolkit: linter, DST/window simulator, dialect converter, collision staggerer, calendar exporter, and test helper.",
   "keywords": [
     "cron",
     "crontab",
@@ -18,6 +18,8 @@
     "terraform",
     "serverless",
     "celery",
+    "node-cron",
+    "ical",
     "cli",
     "devops",
     "testing"
