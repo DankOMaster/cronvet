@@ -1,5 +1,5 @@
 name: 'cronvet'
-description: 'Lint scheduled cron jobs across GitHub Actions, Vercel, Cloudflare Workers, Kubernetes, GitLab CI, Unix crontabs, Render, pg_cron, Netlify, and AWS EventBridge.'
+description: 'Lint scheduled cron jobs across 14 platforms: GitHub Actions, Vercel, Cloudflare Workers, K8s, GitLab CI, crontab, Render, pg_cron, Netlify, EventBridge, Serverless, Nomad, Terraform & Celery Beat.'
 author: 'DankOMaster'
 
 branding:

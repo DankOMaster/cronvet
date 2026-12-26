@@ -1,6 +1,6 @@
 {
   "name": "@dankomaster/cronvet",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Cross-platform cron & scheduled-job linter, DST/collision simulator, and test helper for GitHub Actions, Vercel, Cloudflare Workers, and more.",
   "keywords": [
     "cron",
@@ -14,7 +14,10 @@
     "cloudflare-workers",
     "netlify",
     "aws-eventbridge",
-    "crontab",
+    "nomad",
+    "terraform",
+    "serverless",
+    "celery",
     "cli",
     "devops",
     "testing"
