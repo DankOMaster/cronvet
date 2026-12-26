@@ -74,7 +74,7 @@ function jobsCanCollide(a: ParsedCron, b: ParsedCron): { hour: number; minute: n
 }
 
 function effectiveStaggerTz(job: CronJobEntry, auditTz?: string): string {
-  return job.timeZone ?? (job.platform === 'node-cron' ? auditTz : undefined) ?? 'UTC';
+  return job.timeZone ?? ((job.platform === 'node-cron' || job.platform === 'go-cron') ? auditTz : undefined) ?? 'UTC';
 }
 
 function isSimpleSingleMinute(cron: ParsedCron): boolean {
@@ -203,13 +203,15 @@ export function suggestStaggeredSchedules(
       }
 
       // Skip platforms whose source format isn't a raw literal 5-field cron string
-      if (target.job.platform === 'celery-beat') {
+      if (target.job.platform === 'celery-beat' || target.job.platform === 'go-cron') {
         skipped.push({
           file: target.job.file,
           line: target.job.line,
           platform: target.job.platform,
           expression: target.job.expression,
-          reason: 'Celery Beat crontab(...) keyword arguments require manual minute update.',
+          reason: target.job.platform === 'go-cron'
+            ? 'Go string literal may use escapes, aliases, or normalized fields; stagger manually.'
+            : 'Celery Beat crontab(...) keyword arguments require manual minute update.',
         });
         reassignedJobs.add(target.job);
         continue;

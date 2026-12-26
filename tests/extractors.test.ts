@@ -916,3 +916,98 @@ describe('nodeCronExtractor', () => {
     expect(buildReportData(result, options).jobs.map((job) => job.timeZone)).toEqual(['America/New_York', 'America/New_York', 'Europe/Berlin']);
   });
 });
+
+describe('Go robfig/cron extraction', () => {
+  it('extracts double-quoted and raw literals, with exact call lines and prefixes', () => {
+    const go = [
+      'package main',
+      'func install() {',
+      '  c.AddFunc("0 9 * * 1-5", run)',
+      '  c.AddJob(',
+      '    `CRON_TZ=Europe/Berlin @daily`, job,',
+      '  )',
+      '  scheduler.AddFunc("TZ=UTC @hourly", func() {})',
+      '  c.AddFunc("0 9 * JAN MON-FRI", run)',
+      '  c.AddFunc("0 9 * * *", run)',
+      '}',
+    ].join('\n');
+    expect(extractFromContent(go, 'jobs.go')).toEqual([
+      { expression: '0 9 * * 1-5', platform: 'go-cron', file: 'jobs.go', line: 3, timeZoneSource: 'inferred' },
+      { expression: '@daily', platform: 'go-cron', file: 'jobs.go', line: 4, timeZone: 'Europe/Berlin', timeZoneSource: 'explicit' },
+      { expression: '@hourly', platform: 'go-cron', file: 'jobs.go', line: 7, timeZone: 'UTC', timeZoneSource: 'explicit' },
+      { expression: '0 9 * 1 1-5', platform: 'go-cron', file: 'jobs.go', line: 8, timeZoneSource: 'inferred' },
+      { expression: '0 9 * * *', platform: 'go-cron', file: 'jobs.go', line: 9, timeZoneSource: 'inferred' },
+    ]);
+    expect(extractFromContent(go, 'jobs_test.go')).toEqual([]);
+    expect(extractFromContent(go, 'jobs.txt')).toEqual([]);
+  });
+
+  it('ignores comments, decoy strings and computed/unsupported schedules', () => {
+    const go = [
+      '// c.AddFunc("@daily", run)',
+      '/* c.AddJob("@daily", job) */',
+      'const decoy = `c.AddFunc("@daily", run)`',
+      'const quoted = "c.AddFunc(\\"@daily\\", run)"',
+      'c.AddFunc("@every 10m", run)',
+      'c.AddFunc("@daily" + suffix, run)',
+      'c.AddFunc(spec, run)',
+      'c.AddFunc(strings.TrimSpace("@daily"), run)',
+      'c.AddFunc("0 0 9 * * *", run)',
+      'c.AddFunc("0 9 * * 7", run)',
+      'c.AddFunc("TZ=Not/AZone @daily", run)',
+      'c.AddFunc("0 9 L * 1", run)',
+      'c.AddFunc("0 9 * * *", run)',
+    ].join('\n');
+    expect(extractFromContent(go, 'jobs.go').map(j => [j.line, j.expression])).toEqual([[13, '0 9 * * *']]);
+  });
+
+  it('handles raw multiline literals, escaped whitespace and comments before the first argument', () => {
+    const go = [
+      'c.AddFunc(/* schedule */',
+      '  `0 9',
+      '    * * 1-5`, run)',
+      'c.AddJob("0\\t9 * * 1-5", job)',
+      'c.AddFunc("0 9 ? * MON", run)',
+    ].join('\n');
+    expect(extractFromContent(go, 'jobs.go').map(j => [j.line, j.expression])).toEqual([
+      [1, '0 9 * * 1-5'], [4, '0 9 * * 1-5'], [5, '0 9 * * 1'],
+    ]);
+  });
+});
+
+describe('Go cron integration', () => {
+  it('preserves day-field semantics, names, and aliases for default robfig/cron v3', () => {
+    const go = [
+      'c.AddFunc("0 9 */2 * MON", run)',
+      'c.AddFunc("0 9 */1 JUL WED", run)',
+      'c.AddFunc("0 9 1,* * FRI", run)',
+      'c.AddFunc("0 9 * * ?/2", run)',
+      'c.AddFunc("TZ=Local @monthly", run)',
+      'c.AddFunc("TZ=UTC", run)',
+      'c.AddFunc("0 9 * * 1-7", run)',
+      'c.AddFunc("0 9 * * 1/2", run)',
+    ].join('\n');
+    expect(extractFromContent(go, 'jobs.go').map(j => [j.expression, j.timeZoneSource])).toEqual([
+      ['0 9 */2 * 1', 'inferred'], ['0 9 * 7 3', 'inferred'],
+      ['0 9 * * 5', 'inferred'], ['0 9 * * */2', 'inferred'],
+      ['@monthly', 'inferred'], ['0 9 * * 1/2', 'inferred'],
+    ]);
+  });
+
+  it('uses audit and explicit timezones for collisions and reports without assuming task identities', () => {
+    const go = [
+      'c.AddFunc("30 2 * * *", task1)',
+      'c.AddJob("TZ=UTC 30 2 * * *", task2)',
+      'c.AddFunc("CRON_TZ=Europe/Berlin 30 2 * * *", task3)',
+    ].join('\n');
+    const jobs = extractFromContent(go, 'jobs.go');
+    const options = {year: 2026, timeZone: 'Europe/Berlin'};
+    const result = lintJobs(jobs, options);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('2 scheduled jobs collide at 02:30 Europe/Berlin')}),
+    ]);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV007')).toEqual([]);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV004').map(d => d.line)).toEqual([1, 1, 3, 3]);
+    expect(buildReportData(result, options).jobs.map(j => j.timeZone)).toEqual(['Europe/Berlin', 'UTC', 'Europe/Berlin']);
+  });
+});

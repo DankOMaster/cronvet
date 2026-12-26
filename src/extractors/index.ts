@@ -7,6 +7,7 @@ import { awsEventBridgeExtractor } from './aws-eventbridge.js';
 import { celeryBeatExtractor } from './celery-beat.js';
 import { cloudflareExtractor } from './cloudflare.js';
 import { crontabExtractor } from './crontab.js';
+import { goCronExtractor } from './go-cron.js';
 import { githubActionsExtractor } from './github-actions.js';
 import { gitlabCiExtractor } from './gitlab-ci.js';
 import { kubernetesExtractor } from './kubernetes.js';
@@ -23,6 +24,7 @@ export { awsEventBridgeExtractor } from './aws-eventbridge.js';
 export { celeryBeatExtractor } from './celery-beat.js';
 export { cloudflareExtractor } from './cloudflare.js';
 export { crontabExtractor } from './crontab.js';
+export { goCronExtractor } from './go-cron.js';
 export { githubActionsExtractor } from './github-actions.js';
 export { gitlabCiExtractor } from './gitlab-ci.js';
 export { kubernetesExtractor } from './kubernetes.js';
@@ -51,6 +53,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   serverlessExtractor,
   terraformExtractor,
   nodeCronExtractor,
+  goCronExtractor,
 ];
 
 const IGNORED_DIRS = new Set([

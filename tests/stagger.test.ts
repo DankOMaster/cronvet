@@ -94,3 +94,19 @@ describe('stagger collision solver', () => {
     }
   });
 });
+
+it('does not automatically rewrite Go schedule literals', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cronvet-go-stagger-'));
+  try {
+    const source = 'c.AddFunc("0 9 * * *", job1)\nc.AddJob("0 9 * * *", job2)\n';
+    writeFileSync(join(dir, 'jobs.go'), source, 'utf8');
+    const before = checkProject(dir, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(before.diagnostics.filter(d => d.ruleId === 'CV006')).toHaveLength(1);
+    const plan = suggestStaggeredSchedules(before.jobs, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(plan.collisionGroupCount).toBe(1);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.skipped).toEqual([expect.objectContaining({platform: 'go-cron', reason: expect.stringContaining('manually')})]);
+    expect(applyStaggerPlan(dir, plan).applied).toEqual([]);
+    expect(readFileSync(join(dir, 'jobs.go'), 'utf8')).toBe(source);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
