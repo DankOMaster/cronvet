@@ -7,7 +7,7 @@
 
 **Cross-platform cron & scheduled-job linter, DST/collision simulator, visual timeline report, and test helper.**
 
-Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **HashiCorp Nomad**, **Terraform**, and **Celery Beat**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, and **Celery Beat**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -96,6 +96,7 @@ expectCron('15 6 * * 1-5')
 | **Render** | `render.yaml`, `render.yml` (`type: cron`) | Strict UTC, 5-field POSIX |
 | **PostgreSQL / Supabase `pg_cron`** | `**/*.sql` (`cron.schedule(...)`, `cron.schedule_in_database(...)`) | Server timezone (defaults to UTC), 5-field POSIX |
 | **Netlify Scheduled Functions** | `netlify.toml` (`[functions."<name>"]` `schedule = "..."`) | Strict UTC, 5-field POSIX + `@hourly`/`@daily`/`@weekly`/`@monthly`/`@yearly` |
+| **Serverless Framework** | `serverless.yml`, `serverless.yaml` | UTC. Reads literal AWS `cron(...)` schedules in function events, either directly or under `schedule.rate`. |
 | **AWS EventBridge** | `template.yaml`, `template.yml` | SAM `Schedule` and EventBridge rules use UTC. SAM `ScheduleV2` and Scheduler schedules honor `ScheduleExpressionTimezone`. |
 | **Celery Beat** | `**/*.py` | Literal `crontab(...)` keyword arguments and same-file `app.conf.timezone` (defaults to UTC). |
 | **HashiCorp Nomad** | `*.nomad`, `*.nomad.hcl` | Reads literal `periodic.cron` / `periodic.crons` and optional `time_zone` (defaults to UTC). |

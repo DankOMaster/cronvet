@@ -121,6 +121,7 @@ export function buildReportData(
       (job.timeZoneSource === 'explicit' ||
         job.platform === 'aws-eventbridge' ||
         job.platform === 'celery-beat' ||
+        job.platform === 'serverless' ||
         job.platform === 'nomad' ||
         job.platform === 'terraform') &&
       job.timeZone

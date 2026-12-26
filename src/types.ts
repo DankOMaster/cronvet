@@ -54,6 +54,7 @@ export type Platform =
   | 'netlify'
   | 'aws-eventbridge'
   | 'celery-beat'
+  | 'serverless'
   | 'nomad'
   | 'terraform'
   | 'generic';
