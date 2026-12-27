@@ -15,6 +15,7 @@ import { nodeCronExtractor } from './node-cron.js';
 import { nomadExtractor } from './nomad.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
+import { springScheduledExtractor } from './spring-scheduled.js';
 import { serverlessExtractor } from './serverless.js';
 import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
@@ -31,6 +32,7 @@ export { nodeCronExtractor } from './node-cron.js';
 export { nomadExtractor } from './nomad.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
+export { springScheduledExtractor } from './spring-scheduled.js';
 export { serverlessExtractor } from './serverless.js';
 export { terraformExtractor } from './terraform.js';
 export { vercelExtractor } from './vercel.js';
@@ -51,6 +53,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   serverlessExtractor,
   terraformExtractor,
   nodeCronExtractor,
+  springScheduledExtractor,
 ];
 
 const IGNORED_DIRS = new Set([

@@ -916,3 +916,152 @@ describe('nodeCronExtractor', () => {
     expect(buildReportData(result, options).jobs.map((job) => job.timeZone)).toEqual(['America/New_York', 'America/New_York', 'Europe/Berlin']);
   });
 });
+
+describe('Spring @Scheduled extraction', () => {
+  it('reads Java and Kotlin annotations with exact annotation lines and explicit zones', () => {
+    const java = [
+      'class Jobs {',
+      '  @Scheduled(cron = "0 30 2 * * *")',
+      '  void run() {}',
+      '  @org.springframework.scheduling.annotation.Scheduled(',
+      '      zone = "Europe/Berlin",',
+      '      cron = "@daily"',
+      '  ) void other() {}',
+      '}',
+    ].join('\n');
+    const kotlin = [
+      '@Scheduled(cron = "0 0 9 * * MON-FRI", zone = "UTC",)',
+      'fun run() {}',
+      '@Scheduled(cron = """@hourly""")',
+      'fun other() {}',
+    ].join('\n');
+    expect(extractFromContent(java, 'src/main/java/Jobs.java')).toEqual([
+      {expression: '30 2 * * *', platform: 'spring-scheduled', file: 'src/main/java/Jobs.java', line: 2, timeZoneSource: 'inferred'},
+      {expression: '@daily', platform: 'spring-scheduled', file: 'src/main/java/Jobs.java', line: 4, timeZone: 'Europe/Berlin', timeZoneSource: 'explicit'},
+    ]);
+    expect(extractFromContent(kotlin, 'src/main/kotlin/Jobs.kt').map(j => [j.line, j.expression, j.timeZone])).toEqual([
+      [1, '0 9 * * 1,2,3,4,5', 'UTC'], [3, '@hourly', undefined],
+    ]);
+  });
+
+  it('skips comments, literals, placeholders, unsupported seconds/day selectors and computed zones', () => {
+    const source = [
+      '// @Scheduled(cron = "@daily")',
+      '/* @Scheduled(cron = "@daily") */',
+      'val text = """@Scheduled(cron = "@daily")"""',
+      '/* outer /* nested */ @Scheduled(cron = "@daily") */',
+      '@Scheduled(cron = "${job.cron}")',
+      '@Scheduled(cron = "@daily", zone = zoneName)',
+      '@Scheduled(cron = "@daily", zone = "${job.zone}")',
+      '@Scheduled(cron = "@hourly", zone = "Not/AZone")',
+      '@Scheduled(cron = "0 2 1 * * ?")',
+      '@Scheduled(cron = "0 2 1 L * *")',
+      '@Scheduled(cron = "0 2 1 10W * *")',
+      '@Scheduled(cron = "0 2 1 * * MON#2")',
+      '@Scheduled(cron = "* 2 1 * * *")',
+      '@Scheduled(cron = "30 2 1 * * *")',
+      '@Scheduled(cron = "2 1 * * *")',
+      '@Scheduled(cron = "0 2 1 13 * MON")',
+      '@Scheduled(cron = "-")',
+      '@Scheduled(cron = "@daily" + suffix)',
+      '@Scheduled(fixedRate = 5000)',
+      '@other.Scheduled(cron = "@daily")',
+      '@Scheduled(cron = "0 2 1 * * *", zone = "")',
+    ].join('\n');
+    expect(extractFromContent(source, 'Jobs.kt').map(j => [j.line, j.expression])).toEqual([[21, '2 1 * * *']]);
+    for (const file of ['src/test/java/Jobs.java', 'tests/Jobs.kt', 'src/integrationTest/kotlin/Jobs.kt', 'src/androidTest/Jobs.kt', 'Jobs.js']) {
+      expect(extractFromContent('@Scheduled(cron = "@daily")', file)).toEqual([]);
+    }
+  });
+
+  it('normalizes Spring weekday steps, Sunday 0/7, names and full-span day fields', () => {
+    const source = [
+      '@Scheduled(cron = "0 0 9 * JUL */2")',
+      '@Scheduled(cron = "0 0 9 * * SUN-WED")',
+      '@Scheduled(cron = "0 0 9 * * 0,7")',
+      '@Scheduled(cron = "0 0 9 1-31 * WED")',
+      '@Scheduled(cron = "0 0 9 13 * 0-7")',
+    ].join('\n');
+    expect(extractFromContent(source, 'Jobs.java').map(j => j.expression)).toEqual([
+      '0 9 * 7 0,1,3,5', '0 9 * * 0,1,2,3', '0 9 * * 0', '0 9 * * 3', '0 9 13 * *',
+    ]);
+  });
+});
+
+describe('Spring scheduling integration', () => {
+  it('does not interpret annotations inside templates or Java text blocks', () => {
+    const kotlin = 'val decoy = "${"""@Scheduled(cron = "@daily")"""}"\n@Scheduled(cron = "@DAILY")';
+    const java = 'String text = """\n@Scheduled(cron = "@daily")\n""";\n@Scheduled(cron = "@daily")';
+    expect(extractFromContent(kotlin, 'Jobs.kt').map(j => [j.line, j.expression])).toEqual([[2, '@daily']]);
+    expect(extractFromContent(java, 'Jobs.java').map(j => [j.line, j.expression])).toEqual([[4, '@daily']]);
+  });
+
+  it('respects explicit and audit timezone for report, DST and collisions without guessing method identity', () => {
+    const source = [
+      '@Scheduled(cron = "0 30 2 * * *")',
+      '@Scheduled(cron = "0 30 2 * * *", zone = "UTC")',
+      '@Scheduled(cron = "0 30 2 * * *", zone = "Europe/Berlin")',
+      '@Scheduled(cron = "0 30 2 * * *", zone = "Europe/Berlin")',
+    ].join('\n');
+    const jobs = extractFromContent(source, 'Jobs.java');
+    const options = {year: 2026, timeZone: 'Europe/Berlin'};
+    const result = lintJobs(jobs, options);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('3 scheduled jobs collide at 02:30 Europe/Berlin')}),
+    ]);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV007')).toEqual([]);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV004').map(d => d.line)).toEqual([1, 1, 3, 3, 4, 4]);
+    expect(result.diagnostics.filter(d => d.ruleId === 'CV004').map(d => d.message)).toEqual(expect.arrayContaining([
+      expect.stringContaining('spring-forward gap in Europe/Berlin'),
+      expect.stringContaining('fall-back overlap in Europe/Berlin'),
+      expect.stringContaining('library/version determines'),
+    ]));
+    expect(buildReportData(result, options).jobs.map(j => j.timeZone)).toEqual(['Europe/Berlin', 'UTC', 'Europe/Berlin', 'Europe/Berlin']);
+  });
+});
+
+describe('Spring Sunday range version compatibility', () => {
+  it('skips equal Sunday endpoints that changed semantics between Spring versions', () => {
+    const ambiguous = ['SUN-SUN', '7-7', 'SUN-7', '7-SUN', 'SUN-SUN/2', '7-7/2', 'SUN-7/3', '7-SUN/3'];
+    const valid = ['SUN-WED', '7-3/2', 'SUN-WED/2', 'FRI-SUN', '5-7/2', 'SUN/2', '7'];
+    const source = [...ambiguous, ...valid].map(field => '@Scheduled(cron = "0 0 9 * * ' + field + '")').join('\n');
+    expect(extractFromContent(source, 'Jobs.java').map(j => [j.line, j.expression])).toEqual([
+      [9, '0 9 * * 0,1,2,3'], [10, '0 9 * * 0,2'], [11, '0 9 * * 0,2'],
+      [12, '0 9 * * 0,5,6'], [13, '0 9 * * 0,5'], [14, '0 9 * * 0'], [15, '0 9 * * 0'],
+    ]);
+  });
+});
+
+describe('Spring literal space fields and exact-case timezones', () => {
+  it('skips raw non-space field separators, offsets and incorrectly cased zone identifiers', () => {
+    const source = [
+      '@Scheduled(cron = """0\t0\t9\t*\t*\t*""")',
+      '@Scheduled(cron = """0 0\n9 * * *""")',
+      '@Scheduled(cron = "0 0 9 * * *", zone = "+05:30")',
+      '@Scheduled(cron = "0 0 9 * * *", zone = "-03")',
+      '@Scheduled(cron = "0 0 9 * * *", zone = "america/new_york")',
+      '@Scheduled(cron = "0 0 9 * * *", zone = "America/new_York")',
+      '@Scheduled(cron = "0  0  9  *  *  *", zone = "America/New_York")',
+      '@Scheduled(cron = "@daily", zone = "UTC")',
+      '@Scheduled(cron = "@daily", zone = "Asia/Kolkata")',
+      '@Scheduled(cron = "@daily", zone = "Etc/GMT+5")',
+      '@Scheduled(cron = "@daily", zone = "US/Eastern")',
+      '@Scheduled(cron = "@daily", zone = "Etc/UTC")',
+    ].join('\n');
+    expect(extractFromContent(source, 'Jobs.kt').map(j => [j.line, j.expression, j.timeZone])).toEqual([
+      [8, '0 9 * * *', 'America/New_York'], [9, '@daily', 'UTC'],
+      [10, '@daily', 'Asia/Kolkata'], [11, '@daily', 'Etc/GMT+5'],
+      [12, '@daily', 'US/Eastern'], [13, '@daily', 'Etc/UTC'],
+    ]);
+  });
+});
+
+describe('Spring Java Unicode preprocessing', () => {
+  it('skips Java files with raw Unicode escapes instead of guessing lexical comment boundaries', () => {
+    const source = String.raw`\u002f\u002f @Scheduled(cron = "@daily")
+@Scheduled(cron = "@hourly")`;
+    expect(extractFromContent(source, 'Jobs.java')).toEqual([]);
+    // No Java preprocessing applies to Kotlin source.
+    expect(extractFromContent('@Scheduled(cron = "@hourly")', 'Jobs.kt')).toHaveLength(1);
+  });
+});
