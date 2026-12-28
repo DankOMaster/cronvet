@@ -1011,3 +1011,140 @@ describe('Go cron integration', () => {
     expect(buildReportData(result, options).jobs.map(j => j.timeZone)).toEqual(['Europe/Berlin', 'UTC', 'Europe/Berlin']);
   });
 });
+
+describe('systemdTimerExtractor', () => {
+  it('extracts calendar shorthand declarations in Timer only, with exact CRLF lines and unit name', () => {
+    const unit = [
+      '[Unit]',
+      'OnCalendar=daily',
+      '[Timer]',
+      '# OnCalendar=hourly',
+      '; OnCalendar=monthly',
+      ' OnCalendar = minutely ',
+      'OnCalendar=hourly',
+      'OnCalendar=daily',
+      'OnCalendar=weekly',
+      'OnCalendar=monthly',
+      'OnCalendar=annually',
+      'OnCalendar=quarterly',
+      'OnCalendar=semiannually',
+      'OnBootSec=5min',
+      '[Install]',
+      'OnCalendar=yearly',
+    ].join('\r\n');
+    const file = 'units/backup.timer';
+    expect(extractFromContent(unit, file)).toEqual([
+      '* * * * *', '0 * * * *', '0 0 * * *', '0 0 * * 1',
+      '0 0 1 * *', '0 0 1 1 *', '0 0 1 1,4,7,10 *', '0 0 1 1,7 *',
+    ].map((expression, i) => ({
+      expression, file, line: i + 6, platform: 'systemd', jobName: 'backup.timer',
+      timeZone: undefined, timeZoneSource: 'inferred',
+    })));
+    expect(extractFromContent(unit, 'units/backup.service')).toEqual([]);
+  });
+
+  it('normalizes representable literal time/date components, lists, ranges and repetitions', () => {
+    const unit = [
+      '[Timer]',
+      'OnCalendar=*-*-* 02:30:00 UTC',
+      'OnCalendar=Monday..Friday,Sun *-*-* 07:15 Europe/Berlin',
+      'OnCalendar=*-01,07-01 9:0',
+      'OnCalendar=12..14:10,20,30',
+      'OnCalendar=*:2/15',
+      'OnCalendar=*-1..7/3-1',
+      'OnCalendar=10-15',
+      'OnCalendar=Sat,Sun',
+      'OnCalendar=daily UTC',
+      'OnCalendar=Mon..Fri *-*-* \\',
+      '# a continuation comment',
+      '  08:30:00',
+    ].join('\n');
+    const jobs = extractFromContent(unit, 'jobs.timer');
+    expect(jobs.map(({expression, line, timeZone, timeZoneSource}) => ({expression, line, timeZone, timeZoneSource}))).toEqual([
+      {expression: '30 2 * * *', line: 2, timeZone: 'UTC', timeZoneSource: 'explicit'},
+      {expression: '15 7 * * 0,1,2,3,4,5', line: 3, timeZone: 'Europe/Berlin', timeZoneSource: 'explicit'},
+      {expression: '0 9 1 1,7 *', line: 4, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '10,20,30 12,13,14 * * *', line: 5, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '2,17,32,47 * * * *', line: 6, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '0 0 1 1,4,7 *', line: 7, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '0 0 15 10 *', line: 8, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '0 0 * * 0,6', line: 9, timeZone: undefined, timeZoneSource: 'inferred'},
+      {expression: '0 0 * * *', line: 10, timeZone: 'UTC', timeZoneSource: 'explicit'},
+      {expression: '30 8 * * 1,2,3,4,5', line: 11, timeZone: undefined, timeZoneSource: 'inferred'},
+    ]);
+    expect(lintJobs(jobs).diagnostics.filter((d) => d.ruleId === 'CV001')).toEqual([]);
+  });
+
+  it('ignores unsupported calendar syntax and monotonic triggers without misleading cron entries', () => {
+    const unit = [
+      '[Timer]',
+      'OnCalendar=2026-*-* 02:00',
+      'OnCalendar=2026..2030-*-* 02:00',
+      'OnCalendar=*-*-* 02:00:30',
+      'OnCalendar=*-*-* 02:00:*',
+      'OnCalendar=*-*-* 02:00:00.1',
+      'OnCalendar=*-02~03 02:00',
+      'OnCalendar=Mon *-*-01 02:00',
+      'OnCalendar=*-13-01 02:00',
+      'OnCalendar=*-*-* 24:00',
+      'OnCalendar=*-*-* 02:60',
+      'OnCalendar=*-*-* 5..3:00',
+      'OnCalendar=*:1/0',
+      'OnCalendar=Fri..Mon 05:00',
+      'OnCalendar=daily Mars/Olympus',
+      'OnCalendar=hourly # not a systemd unit-file comment',
+      'OnBootSec=10min',
+      'OnUnitActiveSec=20min',
+      'OnCalendar=daily',
+    ].join('\n');
+    expect(extractFromContent(unit, 'jobs.timer')).toMatchObject([{expression: '0 0 * * *', line: 19}]);
+  });
+
+  it('respects assignment resets and skips a timer with a nonzero or unknown randomized offset', () => {
+    const unit = [
+      '[Timer]',
+      'OnCalendar=daily',
+      'OnCalendar=',
+      'OnCalendar=weekly',
+      'OnUnitActiveSec=',
+      'OnCalendar=monthly',
+      'RandomizedDelaySec=10min',
+      'RandomizedDelaySec=0s',
+      'RandomizedOffsetSec=0',
+    ].join('\n');
+    expect(extractFromContent(unit, 'jobs.timer')).toMatchObject([{expression: '0 0 1 * *', line: 6}]);
+    for (const setting of ['RandomizedDelaySec=2s', 'RandomizedOffsetSec=3min', 'RandomizedDelaySec=%i']) {
+      expect(extractFromContent(unit + '\n' + setting, 'jobs.timer')).toEqual([]);
+    }
+  });
+
+  it('does not treat multiple calendar expressions of the same unit as separate colliding jobs', () => {
+    const triggers = extractFromContent('[Timer]\nOnCalendar=daily\nOnCalendar=weekly', 'one.timer');
+    const audit = { year: 2026, timeZone: 'UTC' };
+    const same = lintJobs(triggers, audit);
+    expect(same.diagnostics.some((d) => d.ruleId === 'CV006')).toBe(false);
+    expect(buildReportData(same, audit).collisions).toEqual([]);
+    const other = extractFromContent('[Timer]\nOnCalendar=daily', 'two.timer');
+    const result = lintJobs([...triggers, ...other], audit);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('2 scheduled jobs collide')}),
+    ]);
+    expect(buildReportData(result, audit).collisions).toMatchObject([{count: 2}]);
+  });
+
+  it('uses audit TZ for inferred calendar jobs and treats explicit UTC separately', () => {
+    const [local] = extractFromContent('[Timer]\nOnCalendar=02:30', 'local.timer');
+    const [utc] = extractFromContent('[Timer]\nOnCalendar=02:30 UTC', 'utc.timer');
+    const [berlin] = extractFromContent('[Timer]\nOnCalendar=02:30 Europe/Berlin', 'berlin.timer');
+    const audit = {year: 2026, timeZone: 'Europe/Berlin'};
+    const jobs = [local!, utc!, berlin!];
+    const result = lintJobs(jobs, audit);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'CV006')).toEqual([
+      expect.objectContaining({message: expect.stringContaining('02:30 Europe/Berlin')}),
+    ]);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'CV004')).toEqual(expect.arrayContaining([
+      expect.objectContaining({file: 'local.timer', message: expect.stringContaining('spring-forward gap in Europe/Berlin')}),
+    ]));
+    expect(buildReportData(result, audit).jobs.map((job) => job.timeZone)).toEqual(['Europe/Berlin', 'UTC', 'Europe/Berlin']);
+  });
+});

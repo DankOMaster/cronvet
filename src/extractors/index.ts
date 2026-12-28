@@ -17,6 +17,7 @@ import { nomadExtractor } from './nomad.js';
 import { pgCronExtractor } from './pg-cron.js';
 import { renderExtractor } from './render.js';
 import { serverlessExtractor } from './serverless.js';
+import { systemdTimerExtractor } from './systemd.js';
 import { terraformExtractor } from './terraform.js';
 import { vercelExtractor } from './vercel.js';
 
@@ -34,6 +35,7 @@ export { nomadExtractor } from './nomad.js';
 export { pgCronExtractor } from './pg-cron.js';
 export { renderExtractor } from './render.js';
 export { serverlessExtractor } from './serverless.js';
+export { systemdTimerExtractor } from './systemd.js';
 export { terraformExtractor } from './terraform.js';
 export { vercelExtractor } from './vercel.js';
 
@@ -54,6 +56,7 @@ export const BUILTIN_EXTRACTORS: readonly Extractor[] = [
   terraformExtractor,
   nodeCronExtractor,
   goCronExtractor,
+  systemdTimerExtractor,
 ];
 
 const IGNORED_DIRS = new Set([

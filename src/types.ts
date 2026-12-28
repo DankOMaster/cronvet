@@ -59,6 +59,7 @@ export type Platform =
   | 'terraform'
   | 'go-cron'
   | 'node-cron'
+  | 'systemd'
   | 'generic';
 
 export interface CronJobEntry {

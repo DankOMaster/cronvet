@@ -1,3 +1,4 @@
+import { sameSystemdUnit } from '../extractors/systemd.js';
 import type { CronJobEntry, LintContext, LintDiagnostic, LintRule, ParsedCron } from '../types.js';
 
 function pad2(n: number): string {
@@ -62,17 +63,17 @@ export const thunderingHerdRule: LintRule = {
       for (let j = i + 1; j < validJobs.length; j++) {
         const a = validJobs[i]!;
         const b = validJobs[j]!;
-        const tzA = a.job.timeZone ?? ((a.job.platform === 'node-cron' || a.job.platform === 'go-cron') ? context.timeZone : undefined) ?? 'UTC';
-        const tzB = b.job.timeZone ?? ((b.job.platform === 'node-cron' || b.job.platform === 'go-cron') ? context.timeZone : undefined) ?? 'UTC';
-        if (tzA !== tzB) continue;
+        const tzA = a.job.timeZone ?? ((a.job.platform === 'node-cron' || a.job.platform === 'go-cron' || a.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
+        const tzB = b.job.timeZone ?? ((b.job.platform === 'node-cron' || b.job.platform === 'go-cron' || b.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
+        if (tzA !== tzB || sameSystemdUnit(a.job, b.job)) continue;
 
         const collision = jobsCanCollide(a.cron, b.cron);
         if (!collision) continue;
 
         const slotKey = `${tzA}@${pad2(collision.hour)}:${pad2(collision.minute)}`;
         const bucket = slotMap.get(slotKey) ?? [];
-        if (!bucket.includes(a)) bucket.push(a);
-        if (!bucket.includes(b)) bucket.push(b);
+        if (!bucket.some((entry) => entry === a || sameSystemdUnit(entry.job, a.job))) bucket.push(a);
+        if (!bucket.some((entry) => entry === b || sameSystemdUnit(entry.job, b.job))) bucket.push(b);
         slotMap.set(slotKey, bucket);
       }
     }

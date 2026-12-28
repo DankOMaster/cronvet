@@ -7,7 +7,7 @@
 
 **Cross-platform cron & scheduled-job toolkit — linter, DST & maintenance-window simulator, dialect converter, collision staggerer, calendar exporter, and test helper.**
 
-Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, **Celery Beat**, **Go (robfig/cron)**, and **Node.js (`node-cron` / `Croner`)**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
+Stop shipping silent cron bugs across **Unix crontabs**, **GitHub Actions**, **Vercel**, **Cloudflare Workers**, **Kubernetes `CronJob`**, **GitLab CI**, **Render**, **PostgreSQL / Supabase `pg_cron`**, **Netlify Scheduled Functions**, **AWS EventBridge**, **Serverless Framework**, **HashiCorp Nomad**, **Terraform**, **Celery Beat**, **Go (robfig/cron)**, **systemd timers**, and **Node.js (`node-cron` / `Croner`)**. `cronvet` scans your repository with **zero runtime dependencies** and catches:
 
 - **Malformed syntax & Quartz-only tokens** (`CV001`)
 - **Impossible calendar dates** like Feb 30 or Apr 31 (`CV002`)
@@ -144,6 +144,7 @@ expectCron('15 6 * * 1-5')
 | **Node.js cron** | `*.js`, `*.ts`, `*.mjs`, `*.mts` (`cron.schedule(...)`, `new Cron(...)`), excluding tests | Reads an explicit literal `timezone`; otherwise use audit timezone for the process-local schedule. |
 | **Go robfig/cron** | `*.go` (`receiver.AddFunc(...)`, `receiver.AddJob(...)`), excluding `*_test.go` | Reads literal `CRON_TZ=` / `TZ=` prefixes; otherwise uses the audit timezone. |
 | **HashiCorp Nomad** | `*.nomad`, `*.nomad.hcl` | Reads literal `periodic.cron` / `periodic.crons` and optional `time_zone` (defaults to UTC). |
+| **systemd timers** | `*.timer` (`[Timer]` → `OnCalendar=`) | Literal UTC or IANA timezone with a slash; otherwise use audit timezone for the host-local schedule. |
 | **Terraform** | `*.tf` (`google_cloud_scheduler_job`, `aws_cloudwatch_event_rule`) | Google Cloud Scheduler uses 5-field POSIX cron and honors literal `time_zone` (defaults to UTC); CloudWatch rules run in UTC. |
 
 For EventBridge, use literal `cron(...)` values in block-style YAML. For example, `cron(30 2 * * ? *)` becomes `30 2 * * *` for analysis. Numeric weekdays shift from 1–7 to 0–6. The extractor skips restricted years, `rate(...)`, `at(...)`, and computed expressions. The POSIX parser does not support AWS extensions such as `L`, `W`, or `#`.
@@ -158,7 +159,9 @@ Node.js extraction recognizes the literal call spellings shown above without res
 
 Go extraction recognizes method calls with a literal first string argument (double-quoted or raw backtick) without resolving imports, receiver types, configuration or control flow. It inventories the default robfig/cron v3 five-field calendar syntax and named schedule aliases; weekday/month names and wildcard forms are normalized for analysis. `@every` durations, computed arguments, custom parser/seconds configurations, invalid expressions and unrecognized timezones are not modeled. Use the audit timezone for the scheduler location when no explicit prefix is present (including `Local`). CV007 skips unresolved task identities; CV006 still reports coincident schedules. Stagger suggestions require manual Go code edits.
 
-Want to add Fly.io, systemd timers? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
+systemd timer extraction follows [systemd.time(7)](https://www.freedesktop.org/software/systemd/man/latest/systemd.time.html) for a conservative minute-resolution subset. It maps `minutely`, `hourly`, `daily`, `weekly` (Monday), `monthly`, `yearly`/`annually`, `quarterly` and `semiannually`, optional named weekdays, unrestricted years, date/time components with literal numbers, lists, ascending `..` ranges and numeric repetitions (e.g. `*:2/15`). Omitted dates/times default to every day/midnight; omitted seconds are zero. UTC and valid IANA names with a slash are honored; host-local calendars use the audit timezone (UTC if unspecified). Restricted years, nonzero or variable/fractional seconds, end-of-month selectors (`~`), unsupported timezones and simultaneous restricted day-of-month/weekday (systemd AND versus POSIX OR) are skipped. Monotonic timer directives are not schedules in cronvet; empty timer assignments reset preceding expressions. Nonzero or unknown randomized delay/offset settings skip the unit. Unit syntax supports comment-only lines and backslash continuations. The inventory is of standalone unit files, not merged drop-ins or actual activations: multiple expressions are inventoried separately (CV006 groups entries in one unit as one target, but window/budget counts are nominal declaration counts); accuracy/coalescing, clock changes, persistence, service state and runtime DST handling are not simulated. Stagger changes to `OnCalendar=` must be made manually.
+
+Want to add Fly.io? See [CONTRIBUTING.md](./CONTRIBUTING.md) — every extractor is a single self-contained file!
 
 ---
 
