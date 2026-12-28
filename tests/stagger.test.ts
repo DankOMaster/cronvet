@@ -21,6 +21,19 @@ describe('stagger collision solver', () => {
     expect(plan.suggestions[1]!.suggestedExpression).toBe('14 0 * * *');
   });
 
+  it('keeps systemd calendar syntax out of literal cron stagger edits', () => {
+    const jobs: CronJobEntry[] = [
+      { expression: '0 0 * * *', platform: 'systemd', file: 'one.timer', line: 2, timeZoneSource: 'inferred' },
+      { expression: '0 0 * * 1', platform: 'systemd', file: 'one.timer', line: 3, timeZoneSource: 'inferred' },
+      { expression: '0 0 * * *', platform: 'systemd', file: 'two.timer', line: 2, timeZoneSource: 'inferred' },
+    ];
+    expect(suggestStaggeredSchedules(jobs.slice(0, 2), { timeZone: 'Europe/Berlin' }).collisionGroupCount).toBe(0);
+    const plan = suggestStaggeredSchedules(jobs, { timeZone: 'Europe/Berlin' });
+    expect(plan.collisionGroupCount).toBe(1);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.skipped).toMatchObject([{file: 'two.timer', reason: expect.stringContaining('manual minute update')}]);
+  });
+
   it('applies stagger edits safely in-place and eliminates CV006 diagnostics', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cronvet-stagger-'));
     try {

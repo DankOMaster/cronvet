@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { sameSystemdUnit } from './extractors/systemd.js';
 import { explainCron, parseCron } from './parser.js';
 import { findJobDstIssues } from './simulator.js';
 import type { CronJobEntry, ParsedCron, Platform } from './types.js';
@@ -74,7 +75,7 @@ function jobsCanCollide(a: ParsedCron, b: ParsedCron): { hour: number; minute: n
 }
 
 function effectiveStaggerTz(job: CronJobEntry, auditTz?: string): string {
-  return job.timeZone ?? (job.platform === 'node-cron' ? auditTz : undefined) ?? 'UTC';
+  return job.timeZone ?? ((job.platform === 'node-cron' || job.platform === 'systemd') ? auditTz : undefined) ?? 'UTC';
 }
 
 function isSimpleSingleMinute(cron: ParsedCron): boolean {
@@ -149,15 +150,15 @@ export function suggestStaggeredSchedules(
     for (let j = i + 1; j < validEntries.length; j++) {
       const a = validEntries[i]!;
       const b = validEntries[j]!;
-      if (a.tz !== b.tz) continue;
+      if (a.tz !== b.tz || sameSystemdUnit(a.job, b.job)) continue;
 
       const collision = jobsCanCollide(a.cron, b.cron);
       if (!collision) continue;
 
       const slotKey = `${a.tz}@${pad2(collision.hour)}:${pad2(collision.minute)}`;
       const bucket = slotMap.get(slotKey) ?? [];
-      if (!bucket.includes(a)) bucket.push(a);
-      if (!bucket.includes(b)) bucket.push(b);
+      if (!bucket.some((entry) => entry === a || sameSystemdUnit(entry.job, a.job))) bucket.push(a);
+      if (!bucket.some((entry) => entry === b || sameSystemdUnit(entry.job, b.job))) bucket.push(b);
       slotMap.set(slotKey, bucket);
     }
   }
@@ -203,13 +204,15 @@ export function suggestStaggeredSchedules(
       }
 
       // Skip platforms whose source format isn't a raw literal 5-field cron string
-      if (target.job.platform === 'celery-beat') {
+      if (target.job.platform === 'celery-beat' || target.job.platform === 'systemd') {
         skipped.push({
           file: target.job.file,
           line: target.job.line,
           platform: target.job.platform,
           expression: target.job.expression,
-          reason: 'Celery Beat crontab(...) keyword arguments require manual minute update.',
+          reason: target.job.platform === 'systemd'
+            ? 'systemd OnCalendar= syntax requires a manual minute update.'
+            : 'Celery Beat crontab(...) keyword arguments require manual minute update.',
         });
         reassignedJobs.add(target.job);
         continue;
