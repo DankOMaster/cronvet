@@ -21,6 +21,19 @@ describe('stagger collision solver', () => {
     expect(plan.suggestions[1]!.suggestedExpression).toBe('14 0 * * *');
   });
 
+  it('keeps systemd calendar syntax out of literal cron stagger edits', () => {
+    const jobs: CronJobEntry[] = [
+      { expression: '0 0 * * *', platform: 'systemd', file: 'one.timer', line: 2, timeZoneSource: 'inferred' },
+      { expression: '0 0 * * 1', platform: 'systemd', file: 'one.timer', line: 3, timeZoneSource: 'inferred' },
+      { expression: '0 0 * * *', platform: 'systemd', file: 'two.timer', line: 2, timeZoneSource: 'inferred' },
+    ];
+    expect(suggestStaggeredSchedules(jobs.slice(0, 2), { timeZone: 'Europe/Berlin' }).collisionGroupCount).toBe(0);
+    const plan = suggestStaggeredSchedules(jobs, { timeZone: 'Europe/Berlin' });
+    expect(plan.collisionGroupCount).toBe(1);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.skipped).toMatchObject([{file: 'two.timer', reason: expect.stringContaining('manual minute update')}]);
+  });
+
   it('applies stagger edits safely in-place and eliminates CV006 diagnostics', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cronvet-stagger-'));
     try {
@@ -108,5 +121,21 @@ it('requires manual edits for Spring cron annotations', () => {
     expect(plan.skipped).toEqual([expect.objectContaining({platform: 'spring-scheduled', reason: expect.stringContaining('manual')})]);
     expect(applyStaggerPlan(dir, plan).applied).toEqual([]);
     expect(readFileSync(join(dir, 'Jobs.java'), 'utf8')).toBe(source);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
+it('does not automatically rewrite Go schedule literals', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cronvet-go-stagger-'));
+  try {
+    const source = 'c.AddFunc("0 9 * * *", job1)\nc.AddJob("0 9 * * *", job2)\n';
+    writeFileSync(join(dir, 'jobs.go'), source, 'utf8');
+    const before = checkProject(dir, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(before.diagnostics.filter(d => d.ruleId === 'CV006')).toHaveLength(1);
+    const plan = suggestStaggeredSchedules(before.jobs, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(plan.collisionGroupCount).toBe(1);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.skipped).toEqual([expect.objectContaining({platform: 'go-cron', reason: expect.stringContaining('manually')})]);
+    expect(applyStaggerPlan(dir, plan).applied).toEqual([]);
+    expect(readFileSync(join(dir, 'jobs.go'), 'utf8')).toBe(source);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
