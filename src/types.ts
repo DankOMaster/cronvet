@@ -57,6 +57,7 @@ export type Platform =
   | 'serverless'
   | 'nomad'
   | 'terraform'
+  | 'spring-scheduled'
   | 'go-cron'
   | 'node-cron'
   | 'systemd'

@@ -100,7 +100,7 @@ export const dstTransitionRule: LintRule = {
         diagnostics.push({
           ruleId: 'CV004',
           severity: 'warning',
-          message: job.platform === 'node-cron'
+          message: (job.platform === 'node-cron' || job.platform === 'spring-scheduled')
               ? `DST spring-forward gap in ${auditTz}: "${job.expression}" targets nonexistent wall time ${first.date} ${first.wallTime}${extra}; the library/version determines whether execution is skipped or shifted.`
               : job.platform === 'systemd'
                 ? `DST spring-forward gap in ${auditTz}: "${job.expression}" targets nonexistent wall time ${first.date} ${first.wallTime}${extra}; actual systemd activation depends on the timer and runtime settings.`
@@ -120,7 +120,7 @@ export const dstTransitionRule: LintRule = {
         diagnostics.push({
           ruleId: 'CV004',
           severity: 'warning',
-          message: job.platform === 'node-cron'
+          message: (job.platform === 'node-cron' || job.platform === 'spring-scheduled')
               ? `DST fall-back overlap in ${auditTz}: "${job.expression}" targets ambiguous wall time ${first.date} ${first.wallTime}${extra}; the library/version determines whether execution repeats or is suppressed.`
               : job.platform === 'systemd'
                 ? `DST fall-back overlap in ${auditTz}: "${job.expression}" targets ambiguous wall time ${first.date} ${first.wallTime}${extra}; actual systemd activation depends on the timer and runtime settings.`

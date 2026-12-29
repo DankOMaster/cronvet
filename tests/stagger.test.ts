@@ -108,6 +108,22 @@ describe('stagger collision solver', () => {
   });
 });
 
+it('requires manual edits for Spring cron annotations', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cronvet-spring-stagger-'));
+  try {
+    const source = '@Scheduled(cron = "0 0 9 * * *")\n@Scheduled(cron = "0 0 9 * * *")\n';
+    writeFileSync(join(dir, 'Jobs.java'), source, 'utf8');
+    const before = checkProject(dir, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(before.diagnostics.filter(d => d.ruleId === 'CV006')).toHaveLength(1);
+    const plan = suggestStaggeredSchedules(before.jobs, {timeZone: 'Europe/Berlin', year: 2026});
+    expect(plan.collisionGroupCount).toBe(1);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.skipped).toEqual([expect.objectContaining({platform: 'spring-scheduled', reason: expect.stringContaining('manual')})]);
+    expect(applyStaggerPlan(dir, plan).applied).toEqual([]);
+    expect(readFileSync(join(dir, 'Jobs.java'), 'utf8')).toBe(source);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
 it('does not automatically rewrite Go schedule literals', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cronvet-go-stagger-'));
   try {

@@ -63,8 +63,8 @@ export const thunderingHerdRule: LintRule = {
       for (let j = i + 1; j < validJobs.length; j++) {
         const a = validJobs[i]!;
         const b = validJobs[j]!;
-        const tzA = a.job.timeZone ?? ((a.job.platform === 'node-cron' || a.job.platform === 'go-cron' || a.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
-        const tzB = b.job.timeZone ?? ((b.job.platform === 'node-cron' || b.job.platform === 'go-cron' || b.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
+        const tzA = a.job.timeZone ?? ((a.job.platform === 'node-cron' || a.job.platform === 'go-cron' || a.job.platform === 'spring-scheduled' || a.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
+        const tzB = b.job.timeZone ?? ((b.job.platform === 'node-cron' || b.job.platform === 'go-cron' || b.job.platform === 'spring-scheduled' || b.job.platform === 'systemd') ? context.timeZone : undefined) ?? 'UTC';
         if (tzA !== tzB || sameSystemdUnit(a.job, b.job)) continue;
 
         const collision = jobsCanCollide(a.cron, b.cron);
