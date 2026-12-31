@@ -46,14 +46,13 @@ const AWS_DOW_NAMES: Record<string, number> = {
 
 function shiftAwsDowTokenToPosix(field: string): string | null {
   if (field === '*' || field === '?') return '*';
-  if (/[LW#]/i.test(field)) return null;
 
   const parts = field.split(',');
   const out: string[] = [];
 
   for (const part of parts) {
-    const [rangePart, stepPart] = part.split('/');
-    if (!rangePart) return null;
+    const [rangePart, stepPart, extra] = part.split('/');
+    if (!rangePart || extra !== undefined) return null;
 
     const mapAtom = (raw: string): string | null => {
       const upper = raw.toUpperCase();
@@ -165,7 +164,8 @@ function normalizeSourceToPosix(input: string): { ok: true; cron: ParsedCron; no
         error: `Cannot convert AWS EventBridge schedule with restricted year "${year}" to standard 5-field POSIX cron.`,
       };
     }
-    if (/[LW#]/i.test(dom) || /[LW#]/i.test(dow)) {
+    // W is a day-of-month selector, but also starts the weekday WED.
+    if (/[LW#]/i.test(dom) || /[L#]/i.test(dow)) {
       return {
         ok: false,
         error: 'Cannot convert AWS EventBridge extended selectors (L, W, #) to standard POSIX cron.',

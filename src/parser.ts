@@ -116,8 +116,9 @@ function parseField(
     return { ok: false, error: `Empty ${spec.name} field.` };
   }
 
-  // Flag Quartz-only characters cleanly so the error message explains why.
-  if (/[?LW#]/i.test(trimmed)) {
+  // Ignore complete names only for this diagnostic. parseAtom still validates
+  // the original tokens against the names allowed in this field.
+  if (/[?LW#]/i.test(trimmed.replace(/\b(?:JUL|WED)\b/gi, ''))) {
     return {
       ok: false,
       error: `Unsupported Quartz/extended token "${trimmed}" in ${spec.name} field (standard POSIX cron does not support ?, L, W, or #).`,

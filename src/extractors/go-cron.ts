@@ -121,8 +121,7 @@ function normalizeSchedule(literal: string): { expression: string; timeZone?: st
   if (fields.length !== 5) return undefined;
 
   // robfig accepts '?' as an alternate wildcard and names in the last
-  // two fields. Normalize names since cronvet's extended-token check also
-  // rejects some valid names (e.g., WED and JUL).
+  // two fields. Normalize names before checking robfig's weekday bounds.
   const normalized = fields.map((field, index) => {
     const names = index === 3 ? MONTHS : index === 4 ? DAYS : [];
     return field.replace(/\?/g, '*').replace(/[a-z]+/gi, (name) => {
