@@ -34,6 +34,15 @@ describe('convertCron', () => {
     expect(celery.output).toBe("crontab(minute='0', hour='0')");
   });
 
+  it('converts named EventBridge Wednesdays without accepting extended selectors', () => {
+    expect(convertCron('cron(0 9 ? JUL WED *)', 'posix')).toMatchObject({ ok: true, output: '0 9 * JUL 3' });
+    expect(convertCron('cron(0 9 ? * mon-wed/2 *)', 'posix')).toMatchObject({ ok: true, output: '0 9 * * 1-3/2' });
+    expect(convertCron('cron(0 9 ? * WED/1/2 *)', 'posix').ok).toBe(false);
+    for (const input of ['cron(0 9 15W * ? *)', 'cron(0 9 ? * WEDL *)', 'cron(0 9 ? * WED#2 *)']) {
+      expect(convertCron(input, 'posix').ok).toBe(false);
+    }
+  });
+
   it('rejects DOM+DOW dual restriction for AWS/Quartz and warns for Celery AND semantics', () => {
     const aws = convertCron('0 9 13 * 5', 'aws-eventbridge');
     expect(aws.ok).toBe(false);

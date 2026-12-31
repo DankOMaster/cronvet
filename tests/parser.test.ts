@@ -24,6 +24,21 @@ describe('parseCron', () => {
     expect(res.cron.dayOfWeek.values).toEqual([0]);
   });
 
+  it('distinguishes JUL and WED from extended selectors in lists and ranges', () => {
+    const res = parseCron('0 9 * JUN-juL,SEP mon-Wed,FRI');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.cron.month.values).toEqual([6, 7, 9]);
+    expect(res.cron.dayOfWeek.values).toEqual([1, 2, 3, 5]);
+    expect(res.cron.normalized).toBe('0 9 * JUN-juL,SEP mon-Wed,FRI');
+  });
+
+  it('still rejects extended selectors alongside valid names', () => {
+    for (const input of ['0 9 15W JUL *', '0 9 * * WEDL', '0 9 * * WED#2']) {
+      expect(parseCron(input)).toMatchObject({ ok: false, error: expect.stringContaining('Unsupported Quartz') });
+    }
+  });
+
   it('expands standard @aliases', () => {
     const res = parseCron('@daily');
     expect(res.ok).toBe(true);
