@@ -102,19 +102,10 @@ export function exportSchedules(
         );
         const tz = resolveJobTimeZone(job, timeZone);
 
-        // Plot up to 6 representative daily firing slots on the 24h clock
-        const slots: string[] = [];
-        for (const h of parsed.cron.hour.values) {
-          for (const m of parsed.cron.minute.values) {
-            slots.push(`${pad2(h)}:${pad2(m)}`);
-            if (slots.length >= 6) break;
-          }
-          if (slots.length >= 6) break;
-        }
-        if (slots.length === 0) continue;
-
-        const firstSlot = slots[0]!;
-        const multiNote = slots.length > 1 ? ` (+${slots.length - 1} slots)` : '';
+        const { hour, minute } = parsed.cron;
+        const firstSlot = `${pad2(hour.values[0]!)}:${pad2(minute.values[0]!)}`;
+        const slotCount = hour.values.length * minute.values.length;
+        const multiNote = slotCount > 1 ? ` (+${slotCount - 1} slots)` : '';
         lines.push(`    ${label} [${tz}]${multiNote} : ${firstSlot}, 15m`);
         eventCount++;
       }
