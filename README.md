@@ -86,6 +86,8 @@ npx @dankomaster/cronvet export . --format ics --days 14 --out schedules.ics
 npx @dankomaster/cronvet export . --format mermaid --tz America/New_York
 ```
 
+CSV and calendar exports include up to 200 events per job. If any runs are missing because of this limit, the CLI warns on stderr. Split the export into shorter ranges for frequent jobs.
+
 Diff scheduled jobs across git branches/commits (including monthly run-count deltas & newly introduced diagnostics) or audit total execution volume:
 
 ```bash
