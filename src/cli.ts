@@ -1197,6 +1197,9 @@ export function runCli(
       timeZone: displayTz,
     });
 
+    if (exported.truncated) {
+      io.stderr('Warning: Export truncated at 200 events per job. Use a shorter date range to include all runs.');
+    }
     if (typeof flags.out === 'string') {
       const outPath = resolve(flags.out);
       mkdirSync(dirname(outPath), { recursive: true });

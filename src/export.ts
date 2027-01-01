@@ -24,6 +24,8 @@ export interface ExportSchedulesResult {
   content: string;
   jobCount: number;
   eventCount: number;
+  /** True if the per-job limit omitted any firings. */
+  truncated: boolean;
 }
 
 function pad2(n: number): string {
@@ -123,6 +125,7 @@ export function exportSchedules(
       content: `${lines.join('\n')}\n`,
       jobCount: jobs.length,
       eventCount,
+      truncated: false,
     };
   }
 
@@ -156,6 +159,7 @@ export function exportSchedules(
       content: `${[header, ...rows].join('\n')}\n`,
       jobCount: jobs.length,
       eventCount: analysis.firings.length,
+      truncated: analysis.truncated,
     };
   }
 
@@ -206,5 +210,6 @@ export function exportSchedules(
     content: `${icsLines.join('\r\n')}\r\n`,
     jobCount: jobs.length,
     eventCount: analysis.firings.length,
+    truncated: analysis.truncated,
   };
 }

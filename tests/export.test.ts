@@ -71,6 +71,23 @@ describe('exportSchedules', () => {
     expect(res.content).toContain('Daily Report (0 9 * * 1-5) [UTC] : 09:00, 15m');
   });
 
+  it.each(['csv', 'ics'] as const)('warns only when the %s export omits runs', (format) => {
+    const dir = mkdtempSync(join(tmpdir(), 'cronvet-export-'));
+    try {
+      writeFileSync(join(dir, 'vercel.json'), JSON.stringify({ crons: [{ path: '/sync', schedule: '*/15 * * * *' }] }));
+      const stderr: string[] = [];
+      const io = { stdout: () => {}, stderr: (m: string) => stderr.push(m) };
+      const args = ['export', dir, '--format', format, '--from', '2026-06-01T00:00Z'];
+      expect(runCli([...args, '--days', '2'], io)).toBe(0);
+      expect(stderr).toEqual([]);
+      expect(runCli([...args, '--days', '7'], io)).toBe(0);
+      expect(stderr).toHaveLength(1);
+      expect(stderr[0]).toContain('Export truncated');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('writes exported calendar to disk via cronvet export --out', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cronvet-export-'));
     try {
