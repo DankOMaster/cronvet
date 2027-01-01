@@ -59,6 +59,14 @@ describe('exportSchedules', () => {
     expect(lines[2]).toContain('2026-06-01T09:00:00.000Z');
   });
 
+  it('counts all daily Mermaid slots while plotting only the first', () => {
+    const job = { ...SAMPLE_JOBS[0]!, expression: '*/15 * * * *' };
+    const res = exportSchedules([job], { format: 'mermaid' });
+
+    expect(res.content).toContain('[UTC] (+95 slots) : 00:00, 15m');
+    expect(res.eventCount).toBe(1);
+  });
+
   it('generates a 24-hour Mermaid Gantt chart grouped by platform', () => {
     const res = exportSchedules(SAMPLE_JOBS, {
       format: 'mermaid',
